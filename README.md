@@ -8,7 +8,10 @@ Adapted from [dybdeskarphet/dotfiles](https://github.com/dybdeskarphet/dotfiles)
 
 ![niri desktop with fastfetch, btop and the config tree in foot terminals](screenshot.png)
 
-## Install (Arch Linux)
+## Install
+
+Works on **Arch**, **Fedora** and **Ubuntu 26.04 or newer**. The same script handles all
+three:
 
 ```sh
 git clone https://github.com/sl33pii/rice.git ~/rice
@@ -16,15 +19,14 @@ cd ~/rice
 ./install.sh
 ```
 
-Then log out and choose **Niri** from the gear menu on the login screen. Your GNOME
-session stays installed and untouched, so you can always switch back.
+Then log out and choose **Niri** as the session on the login screen (the gear menu on
+GDM). Your current desktop stays installed and untouched, so you can always switch back.
 
 The installer:
 
-- updates the system and installs the packages with `pacman -Syu` (asks for your sudo
-  password),
-- copies the configs to `~/.config`, the helper scripts to `~/.local/bin`, the Mulish
-  font to `~/.local/share/fonts/rice` and the wallpapers to `~/Pictures/Wallpapers`,
+- installs the packages with your package manager (asks for your sudo password),
+- copies the configs to `~/.config`, the helper scripts to `~/.local/bin`, the fonts to
+  `~/.local/share/fonts/rice` and the wallpapers to `~/Pictures/Wallpapers`,
 - builds `accent-hold` with cargo,
 - detects the CPU temperature sensor for the bar,
 - switches GTK apps to dark mode (this also applies inside GNOME; skip with
@@ -33,13 +35,22 @@ The installer:
 Files it would overwrite are moved to `~/.local/state/rice-backup/<timestamp>/` first.
 It is safe to run again after a `git pull`.
 
-Other distros: install the programs below yourself, then run
+| Distro | What happens |
+|---|---|
+| Arch | `pacman -Syu` (full system upgrade, then the packages). |
+| Fedora | `dnf install`. The atomic variants (Silverblue, Kinoite, Aurora, Bazzite) are not handled: layer the packages with `rpm-ostree` and run `./install.sh --no-packages`. |
+| Ubuntu 26.04+ | `apt install`, then niri and xwayland-satellite are **built from source** because Ubuntu does not package them. Expect 10â€“20 minutes and about 3 GB of disk for the build; they are installed to `/usr/local`. |
+
+On Fedora and Ubuntu the JetBrainsMono Nerd Font is downloaded from the
+[Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) release, since neither packages it.
+
+Any other distro: install the programs below yourself, then run
 `./install.sh --no-packages`. niri must be 25.11 or newer.
 
-> niri, xwayland-satellite, waybar, dunst, foot, rofi (2.0+, or rofi-wayland), swaybg,
-> swayidle, swaylock, cliphist, wl-clipboard, playerctl, brightnessctl, wireplumber, jq,
-> xdg-desktop-portal-gnome, xdg-desktop-portal-gtk, gnome-keyring, JetBrainsMono Nerd
-> Font, Noto fonts, Papirus icons, python + PyGObject + GTK 4; optionally pavucontrol,
+> niri, xwayland-satellite, waybar (0.11+), dunst, foot, rofi (2.0+, or rofi-wayland),
+> swaybg, swayidle, swaylock, cliphist, wl-clipboard, playerctl, brightnessctl,
+> wireplumber, jq, xdg-desktop-portal-gnome, xdg-desktop-portal-gtk, gnome-keyring, Noto
+> fonts, Papirus icons, python + PyGObject + GTK 4; optionally pavucontrol,
 > nm-connection-editor, htop, tesseract (English data); and cargo, pkgconf, wayland,
 > libxkbcommon, cairo and pango to build accent-hold.
 
@@ -93,6 +104,12 @@ Hold a letter in any text field and a popup offers its accented variants: `n` â†
 
 Pick GNOME at the login screen again. To restore the files that were there before, copy
 them back from `~/.local/state/rice-backup/<timestamp>/`.
+
+## Secret scanning
+
+Every push is scanned with [gitleaks](https://github.com/gitleaks/gitleaks)
+(`.github/workflows/secrets.yml`) so no token or key ends up in the repo. To run it
+yourself before committing: `gitleaks git .`
 
 ## License
 

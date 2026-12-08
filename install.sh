@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Installs the niri + waybar gruvbox rice for the current user.
+# Supports Arch, Fedora and Ubuntu 26.04+ (detected from /etc/os-release).
 #
 #   ./install.sh                install packages, build accent-hold, copy configs
 #   ./install.sh --no-packages  skip the package manager (any distro; see README)
@@ -73,14 +74,149 @@ install_arch() {
   done
 }
 
-if ((packages)); then
-  if command -v pacman >/dev/null; then
-    install_arch
-  else
-    warn "no pacman found: only Arch-based distros get packages installed automatically."
-    warn "Install the programs listed in README.md yourself, then re-run with --no-packages."
+# Fedora (not the atomic variants: Silverblue, Kinoite, Aurora, Bazzite …).
+FEDORA_REQUIRED=(
+  niri xwayland-satellite waybar dunst foot
+  swaybg swayidle swaylock
+  cliphist wl-clipboard playerctl brightnessctl wireplumber jq
+  xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring
+  google-noto-sans-fonts papirus-icon-theme fontconfig curl tar xz
+  python3 python3-gobject gtk4
+)
+FEDORA_OPTIONAL=(
+  pavucontrol nm-connection-editor htop
+  tesseract tesseract-langpack-eng
+  breeze-cursor-theme
+)
+FEDORA_BUILD=(gcc pkgconf-pkg-config wayland-devel libxkbcommon-devel cairo-devel cairo-gobject-devel pango-devel glib2-devel)
+
+install_fedora() {
+  if [[ -e /run/ostree-booted ]]; then
+    warn "this is an atomic Fedora (rpm-ostree): dnf can't install packages here."
+    warn "Layer the packages from README.md with rpm-ostree, reboot, then re-run with --no-packages."
     exit 1
   fi
+  say "Installing packages with dnf (sudo)"
+  local required=("${FEDORA_REQUIRED[@]}")
+  # rofi 2.0 has Wayland support built in; older Fedoras ship it as rofi-wayland.
+  if dnf -q repoquery rofi-wayland 2>/dev/null | grep -q .; then
+    required+=(rofi-wayland)
+  else
+    required+=(rofi)
+  fi
+  if ((build)); then
+    required+=("${FEDORA_BUILD[@]}")
+    command -v cargo >/dev/null || required+=(cargo)
+  fi
+  sudo dnf install -y "${required[@]}"
+  local pkg
+  for pkg in "${FEDORA_OPTIONAL[@]}"; do
+    sudo dnf install -y "$pkg" || warn "optional package $pkg not installed"
+  done
+}
+
+# Ubuntu 26.04 or newer. niri and xwayland-satellite aren't packaged there, so
+# they are built from source (about 10 minutes) and installed to /usr/local.
+UBUNTU_REQUIRED=(
+  waybar dunst foot rofi
+  swaybg swayidle swaylock
+  cliphist wl-clipboard playerctl brightnessctl wireplumber jq
+  xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring
+  fonts-noto-core papirus-icon-theme fontconfig curl xz-utils
+  python3 python3-gi gir1.2-gtk-4.0 xwayland
+)
+UBUNTU_OPTIONAL=(
+  pavucontrol network-manager-gnome htop
+  tesseract-ocr tesseract-ocr-eng
+  breeze-cursor-theme
+)
+# Build dependencies for niri, xwayland-satellite and accent-hold.
+UBUNTU_BUILD=(
+  git build-essential pkg-config clang
+  libudev-dev libgbm-dev libxkbcommon-dev libegl1-mesa-dev libwayland-dev
+  libinput-dev libdbus-1-dev libsystemd-dev libseat-dev libpipewire-0.3-dev
+  libpango1.0-dev libcairo2-dev libglib2.0-dev libdisplay-info-dev
+  libxcb1-dev libxcb-cursor-dev
+)
+NIRI_TAG=v26.04
+XWAYLAND_SATELLITE_TAG=v0.8.3
+
+# fetch_source <url> <tag> <dir>: shallow clone of one tag (reused on re-runs).
+fetch_source() {
+  local url=$1 tag=$2 dir=$3
+  if [[ ! -d $dir/.git ]]; then
+    rm -rf "$dir"
+    git clone --depth 1 --branch "$tag" "$url" "$dir"
+  fi
+}
+
+build_niri() {
+  local src=$BUILD_CACHE/niri-$NIRI_TAG
+  say "Building niri $NIRI_TAG from source (this is the slow part)"
+  fetch_source https://github.com/YaLTeR/niri.git "$NIRI_TAG" "$src"
+  cargo build --release --locked --manifest-path "$src/Cargo.toml"
+  say "Installing niri to /usr/local (sudo)"
+  sudo install -Dm755 "$src/target/release/niri" /usr/local/bin/niri
+  sudo install -Dm755 "$src/resources/niri-session" /usr/local/bin/niri-session
+  sudo install -Dm644 "$src/resources/niri.desktop" /usr/local/share/wayland-sessions/niri.desktop
+  sudo install -Dm644 "$src/resources/niri-portals.conf" /usr/local/share/xdg-desktop-portal/niri-portals.conf
+  sudo install -Dm644 "$src/resources/niri-shutdown.target" /etc/systemd/user/niri-shutdown.target
+  # The unit hardcodes /usr/bin/niri.
+  sed 's|/usr/bin/niri|/usr/local/bin/niri|' "$src/resources/niri.service" |
+    sudo install -Dm644 /dev/stdin /etc/systemd/user/niri.service
+}
+
+build_xwayland_satellite() {
+  local src=$BUILD_CACHE/xwayland-satellite-$XWAYLAND_SATELLITE_TAG
+  say "Building xwayland-satellite $XWAYLAND_SATELLITE_TAG from source"
+  fetch_source https://github.com/Supreeeme/xwayland-satellite.git "$XWAYLAND_SATELLITE_TAG" "$src"
+  cargo build --release --locked --manifest-path "$src/Cargo.toml"
+  sudo install -Dm755 "$src/target/release/xwayland-satellite" /usr/local/bin/xwayland-satellite
+}
+
+install_ubuntu() {
+  if ! dpkg --compare-versions "${VERSION_ID:-0}" ge 26.04; then
+    warn "Ubuntu ${VERSION_ID:-?} is too old: waybar and rofi there predate niri/Wayland support."
+    warn "Ubuntu 26.04 or newer is needed."
+    exit 1
+  fi
+  say "Installing packages with apt (sudo)"
+  local required=("${UBUNTU_REQUIRED[@]}" "${UBUNTU_BUILD[@]}")
+  command -v cargo >/dev/null || required+=(cargo)
+  sudo apt-get update
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${required[@]}"
+  local pkg
+  for pkg in "${UBUNTU_OPTIONAL[@]}"; do
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$pkg" ||
+      warn "optional package $pkg not installed"
+  done
+  BUILD_CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/rice-build
+  mkdir -p "$BUILD_CACHE"
+  command -v niri >/dev/null || build_niri
+  command -v xwayland-satellite >/dev/null || build_xwayland_satellite
+}
+
+if ((packages)); then
+  distro=unknown
+  if [[ -r /etc/os-release ]]; then
+    # shellcheck disable=SC1091
+    . /etc/os-release
+    case " ${ID:-} ${ID_LIKE:-} " in
+    *" arch "*) distro=arch ;;
+    *" fedora "*) distro=fedora ;;
+    *" ubuntu "*) [[ ${ID:-} == ubuntu ]] && distro=ubuntu ;;
+    esac
+  fi
+  case $distro in
+  arch) install_arch ;;
+  fedora) install_fedora ;;
+  ubuntu) install_ubuntu ;;
+  *)
+    warn "packages are installed automatically only on Arch, Fedora and Ubuntu 26.04+."
+    warn "Install the programs listed in README.md yourself, then re-run with --no-packages."
+    exit 1
+    ;;
+  esac
 fi
 
 # --- files ------------------------------------------------------------------
@@ -145,6 +281,22 @@ done
 mkdir -p "$HOME/Pictures/Screenshots"
 command -v fc-cache >/dev/null && fc-cache -f >/dev/null
 
+# JetBrainsMono Nerd Font (bar icons, terminal). Arch has a package; elsewhere
+# it is downloaded from the Nerd Fonts release.
+NERD_FONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.tar.xz
+if command -v fc-list >/dev/null && ! fc-list | grep -q "JetBrainsMono Nerd Font"; then
+  say "Downloading JetBrainsMono Nerd Font"
+  tmp=$(mktemp -d)
+  if curl -fL --retry 3 -o "$tmp/font.tar.xz" "$NERD_FONT_URL"; then
+    mkdir -p "$DATA/fonts/rice/JetBrainsMonoNerd"
+    tar -xJf "$tmp/font.tar.xz" -C "$DATA/fonts/rice/JetBrainsMonoNerd" --wildcards '*.ttf'
+    fc-cache -f >/dev/null
+  else
+    warn "could not download the Nerd Font; icons in the bar will show as boxes."
+  fi
+  rm -rf "$tmp"
+fi
+
 # --- per-machine tweaks -----------------------------------------------------
 
 # CPU temperature sensor for waybar (AMD: k10temp/zenpower, Intel: coretemp).
@@ -167,6 +319,13 @@ cursor=breeze_cursors
 if [[ ! -d /usr/share/icons/breeze_cursors && ! -d $DATA/icons/breeze_cursors ]]; then
   cursor=Adwaita
   sed -i 's/xcursor-theme "breeze_cursors"/xcursor-theme "Adwaita"/' "$CONFIG/niri/src/visual.kdl"
+fi
+
+# foot older than 1.26 calls the color section [colors] instead of [colors-dark].
+if command -v foot >/dev/null && ! foot --check-config >/dev/null 2>&1; then
+  sed -i 's/^\[colors-dark\]$/[colors]/' "$CONFIG/foot/colors.ini"
+  foot --check-config >/dev/null 2>&1 ||
+    warn "foot rejects ~/.config/foot/foot.ini; run 'foot --check-config' to see why."
 fi
 
 if ((gsettings)) && command -v gsettings >/dev/null; then
@@ -195,9 +354,9 @@ fi
 if command -v niri >/dev/null; then
   say "Validating the niri config"
   niri validate -c "$CONFIG/niri/config.kdl" ||
-    warn "niri rejected the config. It needs niri 25.11 or newer: update your system and try again."
+    warn "niri rejected the config. It needs niri 25.11 or newer."
 fi
 
 [[ -d $BACKUP ]] && say "Previous files were moved to $BACKUP"
-say "Done. Log out and pick \"Niri\" (gear icon on the GDM login screen)."
+say "Done. Log out and pick \"Niri\" as the session on the login screen (gear icon on GDM)."
 echo "    Mod+Return terminal · Mod+D launcher · Mod+Shift+D power menu · Mod+Shift+/ all keys"
