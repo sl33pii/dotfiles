@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the niri + waybar gruvbox rice for the current user.
-# Supports Arch, Fedora and Ubuntu 26.04+ (detected from /etc/os-release).
+# Supports Arch, Fedora, Ubuntu 26.04+ and Linux Mint 27+ (see README.md).
 #
 #   ./install.sh                install packages, build accent-hold, copy configs
 #   ./install.sh --no-packages  skip the package manager (any distro; see README)
@@ -115,8 +115,9 @@ install_fedora() {
   done
 }
 
-# Ubuntu 26.04 or newer. niri and xwayland-satellite aren't packaged there, so
-# they are built from source (about 10 minutes) and installed to /usr/local.
+# Ubuntu 26.04 or newer, and Linux Mint on that base (Mint 27+). niri and
+# xwayland-satellite aren't packaged there, so they are built from source
+# (about 10 minutes) and installed to /usr/local.
 UBUNTU_REQUIRED=(
   waybar dunst foot rofi
   swaybg swayidle swaylock
@@ -158,7 +159,8 @@ build_niri() {
   say "Installing niri to /usr/local (sudo)"
   sudo install -Dm755 "$src/target/release/niri" /usr/local/bin/niri
   sudo install -Dm755 "$src/resources/niri-session" /usr/local/bin/niri-session
-  sudo install -Dm644 "$src/resources/niri.desktop" /usr/local/share/wayland-sessions/niri.desktop
+  # /usr/share, not /usr/local/share: LightDM (Linux Mint) only looks there.
+  sudo install -Dm644 "$src/resources/niri.desktop" /usr/share/wayland-sessions/niri.desktop
   sudo install -Dm644 "$src/resources/niri-portals.conf" /usr/local/share/xdg-desktop-portal/niri-portals.conf
   sudo install -Dm644 "$src/resources/niri-shutdown.target" /etc/systemd/user/niri-shutdown.target
   # The unit hardcodes /usr/bin/niri.
@@ -175,7 +177,21 @@ build_xwayland_satellite() {
 }
 
 install_ubuntu() {
-  if ! dpkg --compare-versions "${VERSION_ID:-0}" ge 26.04; then
+  if [[ ${ID:-} == linuxmint ]]; then
+    # Mint's own version numbers don't track Ubuntu's, so go by the Ubuntu base.
+    case ${UBUNTU_CODENAME:-} in
+    "")
+      warn "LMDE (Debian-based Mint) is not supported by this installer."
+      warn "Install the programs listed in README.md yourself, then re-run with --no-packages."
+      exit 1
+      ;;
+    focal | jammy | noble)
+      warn "Linux Mint ${VERSION_ID:-?} is based on Ubuntu $UBUNTU_CODENAME, whose waybar and rofi predate niri/Wayland support."
+      warn "Linux Mint 27 or newer (Ubuntu 26.04 base) is needed."
+      exit 1
+      ;;
+    esac
+  elif ! dpkg --compare-versions "${VERSION_ID:-0}" ge 26.04; then
     warn "Ubuntu ${VERSION_ID:-?} is too old: waybar and rofi there predate niri/Wayland support."
     warn "Ubuntu 26.04 or newer is needed."
     exit 1
@@ -204,7 +220,8 @@ if ((packages)); then
     case " ${ID:-} ${ID_LIKE:-} " in
     *" arch "*) distro=arch ;;
     *" fedora "*) distro=fedora ;;
-    *" ubuntu "*) [[ ${ID:-} == ubuntu ]] && distro=ubuntu ;;
+    *" ubuntu "*) [[ ${ID:-} == ubuntu || ${ID:-} == linuxmint ]] && distro=ubuntu ;;
+    *" linuxmint "*) distro=ubuntu ;; # LMDE: rejected with a message in install_ubuntu
     esac
   fi
   case $distro in
@@ -212,7 +229,7 @@ if ((packages)); then
   fedora) install_fedora ;;
   ubuntu) install_ubuntu ;;
   *)
-    warn "packages are installed automatically only on Arch, Fedora and Ubuntu 26.04+."
+    warn "packages are installed automatically only on Arch, Fedora, Ubuntu 26.04+ and Linux Mint 27+."
     warn "Install the programs listed in README.md yourself, then re-run with --no-packages."
     exit 1
     ;;

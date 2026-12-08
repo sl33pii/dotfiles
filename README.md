@@ -10,8 +10,8 @@ Adapted from [dybdeskarphet/dotfiles](https://github.com/dybdeskarphet/dotfiles)
 
 ## Install
 
-Works on **Arch**, **Fedora** and **Ubuntu 26.04 or newer**. The same script handles all
-three:
+Works on **Arch**, **Fedora**, **Ubuntu 26.04 or newer** and **Linux Mint 27 or newer**.
+The same script handles all of them:
 
 ```sh
 git clone https://github.com/sl33pii/rice.git ~/rice
@@ -40,8 +40,9 @@ It is safe to run again after a `git pull`.
 | Arch | `pacman -Syu` (full system upgrade, then the packages). |
 | Fedora | `dnf install`. The atomic variants (Silverblue, Kinoite, Aurora, Bazzite) are not handled: layer the packages with `rpm-ostree` and run `./install.sh --no-packages`. |
 | Ubuntu 26.04+ | `apt install`, then niri and xwayland-satellite are **built from source** because Ubuntu does not package them. Expect 10–20 minutes and about 3 GB of disk for the build; they are installed to `/usr/local`. |
+| Linux Mint 27+ | Same as Ubuntu (Mint 27 uses the Ubuntu 26.04 base). Mint 22 and older are refused: their waybar and rofi are too old. LMDE is not supported. |
 
-On Fedora and Ubuntu the JetBrainsMono Nerd Font is downloaded from the
+On Fedora, Ubuntu and Mint the JetBrainsMono Nerd Font is downloaded from the
 [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) release, since neither packages it.
 
 Any other distro: install the programs below yourself, then run
