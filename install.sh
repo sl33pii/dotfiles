@@ -1,29 +1,38 @@
 #!/usr/bin/env bash
-# Installs the niri + waybar gruvbox rice for the current user.
-# Supports Arch, Fedora, Ubuntu 26.04+, Linux Mint 27+ and Debian 13+.
+# Installs these dotfiles (niri, waybar, dunst, foot, rofi, swaylock) for the
+# current user. Supports Arch, Fedora, Debian 13+, Ubuntu 26.04+, Linux Mint 27+.
 #
-#   ./install.sh                install packages, build accent-hold, copy configs
+#   ./install.sh                install packages, build accent-hold, link configs
+#   ./install.sh --copy         copy the files instead of symlinking them
 #   ./install.sh --no-packages  skip the package manager (any distro; see README)
 #   ./install.sh --no-build     skip building accent-hold (hold-a-key accents)
 #   ./install.sh --no-gsettings don't switch GTK apps to dark / set the cursor
 #
-# Safe to re-run. Anything it would overwrite is first moved to
-# ~/.local/state/rice-backup/<timestamp>/ (same relative paths as in $HOME).
+# By default configs and scripts are symlinked into this checkout, so keep it
+# where it is: `git pull` updates the live config, and edits to the live config
+# show up in `git status`. Per-machine settings go in files that are not tracked.
+#
+# Safe to re-run. Anything it would replace is first moved to
+# ~/.local/state/dotfiles-backup/<timestamp>/ (same relative paths as in $HOME).
 set -euo pipefail
 
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}
 BIN=$HOME/.local/bin
-BACKUP=${XDG_STATE_HOME:-$HOME/.local/state}/rice-backup/$(date +%Y%m%d-%H%M%S)
+FONTS=$DATA/fonts/dotfiles
+# Directory name used before the repo was renamed: keep using it if it exists.
+[[ -d $DATA/fonts/rice ]] && FONTS=$DATA/fonts/rice
+BACKUP=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles-backup/$(date +%Y%m%d-%H%M%S)
 
-packages=1 build=1 gsettings=1
+packages=1 build=1 gsettings=1 link=1
 for arg in "$@"; do
   case $arg in
+  --copy) link=0 ;;
   --no-packages) packages=0 ;;
   --no-build) build=0 ;;
   --no-gsettings) gsettings=0 ;;
-  -h | --help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h | --help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) echo "unknown option: $arg (try --help)" >&2; exit 2 ;;
   esac
 done
@@ -38,7 +47,7 @@ fi
 
 # --- packages ---------------------------------------------------------------
 
-# Needed for the rice to work at all.
+# Needed for the desktop to work at all.
 ARCH_REQUIRED=(
   niri xwayland-satellite waybar dunst foot rofi
   swaybg swayidle swaylock
@@ -216,7 +225,7 @@ install_ubuntu() {
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y network-manager-applet 2>/dev/null ||
     sudo DEBIAN_FRONTEND=noninteractive apt-get install -y network-manager-gnome ||
     warn "optional package network-manager-applet not installed"
-  BUILD_CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/rice-build
+  BUILD_CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles-build
   mkdir -p "$BUILD_CACHE"
   command -v niri >/dev/null || build_niri
   command -v xwayland-satellite >/dev/null || build_xwayland_satellite
@@ -249,62 +258,74 @@ fi
 
 # --- files ------------------------------------------------------------------
 
-# put <source> <destination>: copy a file or directory, backing up what's there.
-put() {
+# backup <path>: move an existing file out of the way, keeping its relative path.
+backup() {
+  local dst=$1 saved=$BACKUP/${1#"$HOME"/}
+  mkdir -p "$(dirname "$saved")"
+  mv "$dst" "$saved"
+}
+
+# copy <source> <destination>: copy a file or directory, backing up what's there.
+copy() {
   local src=$1 dst=$2
   if [[ -e $dst || -L $dst ]]; then
-    if diff -rq "$src" "$dst" >/dev/null 2>&1; then return 0; fi
-    local saved=$BACKUP/${dst#"$HOME"/}
-    mkdir -p "$(dirname "$saved")"
-    mv "$dst" "$saved"
+    if [[ ! -L $dst ]] && diff -rq "$src" "$dst" >/dev/null 2>&1; then return 0; fi
+    backup "$dst"
   fi
   mkdir -p "$(dirname "$dst")"
   cp -r "$src" "$dst"
 }
 
-say "Installing configs to $CONFIG"
-# niri: file by file, so the per-machine outputs.kdl is left alone.
+# put <source> <destination>: symlink (or copy with --copy) a tracked file.
+put() {
+  local src=$1 dst=$2
+  if ((!link)); then
+    copy "$src" "$dst"
+    return
+  fi
+  [[ -L $dst && $(readlink "$dst") == "$src" ]] && return 0
+  if [[ -e $dst || -L $dst ]]; then backup "$dst"; fi
+  mkdir -p "$(dirname "$dst")"
+  ln -s "$src" "$dst"
+}
+
+if ((link)); then
+  say "Linking configs into $CONFIG (from $REPO)"
+else
+  say "Copying configs to $CONFIG"
+fi
+# File by file, so untracked per-machine files next to them are left alone.
 put "$REPO/config/niri/config.kdl" "$CONFIG/niri/config.kdl"
 for f in "$REPO"/config/niri/src/*; do
   put "$f" "$CONFIG/niri/src/$(basename "$f")"
 done
-if [[ ! -e $CONFIG/niri/src/outputs.kdl ]]; then
-  cat >"$CONFIG/niri/src/outputs.kdl" <<'EOF'
-// Per-machine monitor setup (never overwritten by the rice installer).
-// niri picks sensible defaults when this is empty. List outputs with
-// `niri msg outputs`, then e.g.:
-//
-// output "eDP-1" {
-//     scale 1.25
-//     position x=0 y=0
-// }
-EOF
-fi
-
 for d in waybar dunst foot rofi swaylock; do
   for f in "$REPO/config/$d"/*; do
     put "$f" "$CONFIG/$d/$(basename "$f")"
   done
 done
 # As a conf.d snippet so an existing fonts.conf is left alone.
-put "$REPO/config/fontconfig/fonts.conf" "$CONFIG/fontconfig/conf.d/50-rice.conf"
+put "$REPO/config/fontconfig/fonts.conf" "$CONFIG/fontconfig/conf.d/50-dotfiles.conf"
+# Name used before the repo was renamed; two copies would be harmless but untidy.
+rm -f "$CONFIG/fontconfig/conf.d/50-rice.conf"
 
 say "Installing scripts to $BIN"
 for f in "$REPO"/bin/*; do
   put "$f" "$BIN/$(basename "$f")"
-  chmod +x "$BIN/$(basename "$f")"
 done
-chmod +x "$CONFIG/niri/src/autostart.sh"
 
 say "Installing rofi themes, fonts and wallpapers"
 for d in "$REPO"/share/rofi/themes/*; do
   put "$d" "$DATA/rofi/themes/$(basename "$d")"
 done
+# Fonts and wallpapers are always copied: they are meant to be replaced, and
+# writing through a symlink would overwrite the file in the checkout.
 for f in "$REPO"/fonts/*.ttf; do
-  put "$f" "$DATA/fonts/rice/$(basename "$f")"
+  copy "$f" "$FONTS/$(basename "$f")"
 done
 for f in "$REPO"/wallpapers/*; do
-  put "$f" "$HOME/Pictures/Wallpapers/$(basename "$f")"
+  [[ -e $HOME/Pictures/Wallpapers/$(basename "$f") ]] ||
+    copy "$f" "$HOME/Pictures/Wallpapers/$(basename "$f")"
 done
 mkdir -p "$HOME/Pictures/Screenshots"
 command -v fc-cache >/dev/null && fc-cache -f >/dev/null
@@ -316,8 +337,8 @@ if command -v fc-list >/dev/null && ! fc-list | grep -q "JetBrainsMono Nerd Font
   say "Downloading JetBrainsMono Nerd Font"
   tmp=$(mktemp -d)
   if curl -fL --retry 3 -o "$tmp/font.tar.xz" "$NERD_FONT_URL"; then
-    mkdir -p "$DATA/fonts/rice/JetBrainsMonoNerd"
-    tar -xJf "$tmp/font.tar.xz" -C "$DATA/fonts/rice/JetBrainsMonoNerd" --wildcards '*.ttf'
+    mkdir -p "$FONTS/JetBrainsMonoNerd"
+    tar -xJf "$tmp/font.tar.xz" -C "$FONTS/JetBrainsMonoNerd" --wildcards '*.ttf'
     fc-cache -f >/dev/null
   else
     warn "could not download the Nerd Font; icons in the bar will show as boxes."
@@ -325,33 +346,88 @@ if command -v fc-list >/dev/null && ! fc-list | grep -q "JetBrainsMono Nerd Font
   rm -rf "$tmp"
 fi
 
-# --- per-machine tweaks -----------------------------------------------------
+# --- per-machine files ------------------------------------------------------
+# Written once, never overwritten, never tracked: edit them freely.
 
-# CPU temperature sensor for waybar (AMD: k10temp/zenpower, Intel: coretemp).
-# Uses the stable device path because hwmonN numbers change between boots.
-waybar_cfg=$CONFIG/waybar/config.jsonc
-for hw in /sys/class/hwmon/hwmon*; do
-  [[ -r $hw/name && -r $hw/temp1_input ]] || continue
-  case $(<"$hw/name") in
-  k10temp | zenpower | coretemp)
-    hwdir=$(dirname "$(readlink -f "$hw")")
-    sed -i "/\"temperature#cpu\": {/a\\    \"hwmon-path-abs\": \"$hwdir\",\n    \"input-filename\": \"temp1_input\"," "$waybar_cfg"
-    say "CPU temperature sensor: $(<"$hw/name")"
-    break
-    ;;
-  esac
-done
+# Monitors.
+if [[ ! -e $CONFIG/niri/src/outputs.kdl ]]; then
+  cat >"$CONFIG/niri/src/outputs.kdl" <<'EOF'
+// Per-machine monitor setup (not tracked, never overwritten by install.sh).
+// niri picks sensible defaults when this is empty. List outputs with
+// `niri msg outputs`, then e.g.:
+//
+// output "eDP-1" {
+//     scale 1.25
+//     position x=0 y=0
+// }
+EOF
+fi
 
-# Cursor theme: fall back to Adwaita when Breeze isn't installed.
+# Anything else that should differ on this machine. Included last, so it wins.
 cursor=breeze_cursors
 if [[ ! -d /usr/share/icons/breeze_cursors && ! -d $DATA/icons/breeze_cursors ]]; then
   cursor=Adwaita
-  sed -i 's/xcursor-theme "breeze_cursors"/xcursor-theme "Adwaita"/' "$CONFIG/niri/src/visual.kdl"
+fi
+if [[ ! -e $CONFIG/niri/src/local.kdl ]]; then
+  cat >"$CONFIG/niri/src/local.kdl" <<'EOF'
+// Per-machine niri overrides (not tracked, never overwritten by install.sh).
+// This file is included last, so what you set here wins. For example:
+//
+// input {
+//     keyboard {
+//         xkb { layout "es"; }
+//     }
+// }
+EOF
+  if [[ $cursor != breeze_cursors ]]; then
+    # Breeze cursors aren't installed here.
+    printf '\ncursor {\n    xcursor-theme "%s"\n}\n' "$cursor" >>"$CONFIG/niri/src/local.kdl"
+  fi
+fi
+
+# CPU temperature module for waybar. The sensor path differs per machine
+# (AMD: k10temp/zenpower, Intel: coretemp); the stable device path is used
+# because hwmonN numbers change between boots.
+if [[ ! -e $CONFIG/waybar/local.jsonc ]]; then
+  sensor=
+  for hw in /sys/class/hwmon/hwmon*; do
+    [[ -r $hw/name && -r $hw/temp1_input ]] || continue
+    case $(<"$hw/name") in
+    k10temp | zenpower | coretemp)
+      hwdir=$(dirname "$(readlink -f "$hw")")
+      sensor="    \"hwmon-path-abs\": \"$hwdir\",
+    \"input-filename\": \"temp1_input\",
+"
+      say "CPU temperature sensor: $(<"$hw/name")"
+      break
+      ;;
+    esac
+  done
+  cat >"$CONFIG/waybar/local.jsonc" <<EOF
+// Per-machine waybar settings (not tracked, never overwritten by install.sh).
+// Without a sensor path waybar reads thermal zone 0; to pick another sensor add
+//   "hwmon-path": "/sys/class/hwmon/hwmonN/temp1_input",
+{
+  "temperature#cpu": {
+$sensor    "critical-threshold": 90,
+    "interval": 2,
+    "format-critical": " {temperatureC}°C",
+    "format": " <span foreground=\\"#e8e1dd\\">{temperatureC}°C</span>"
+  }
+}
+EOF
 fi
 
 # Older foot (Ubuntu 26.04, Debian 13) calls the color section [colors] and
-# lacks a few newer options: rename the section, then drop each line it rejects.
+# lacks a few newer options. Those machines get patched copies of the two foot
+# files instead of symlinks: rename the section, then drop each rejected line.
 if command -v foot >/dev/null && ! foot --check-config >/dev/null 2>&1; then
+  for f in foot.ini colors.ini; do
+    if [[ -L $CONFIG/foot/$f ]]; then
+      rm "$CONFIG/foot/$f"
+      cp "$REPO/config/foot/$f" "$CONFIG/foot/$f"
+    fi
+  done
   sed -i 's/^\[colors-dark\]$/[colors]/' "$CONFIG/foot/colors.ini"
   for _ in 1 2 3 4 5 6 7 8; do
     foot_err=$(foot --check-config 2>&1) && break
@@ -361,8 +437,11 @@ if command -v foot >/dev/null && ! foot --check-config >/dev/null 2>&1; then
     [[ $bad_file == "$CONFIG"/foot/* && $bad_line =~ ^[0-9]+$ ]] || break
     sed -i "${bad_line}d" "$bad_file"
   done
-  foot --check-config >/dev/null 2>&1 ||
+  if foot --check-config >/dev/null 2>&1; then
+    say "foot here is an older version: installed adapted copies of its config"
+  else
     warn "foot rejects ~/.config/foot/foot.ini; run 'foot --check-config' to see why."
+  fi
 fi
 
 if ((gsettings)) && command -v gsettings >/dev/null; then
@@ -377,7 +456,7 @@ if ((build)); then
   if command -v cargo >/dev/null; then
     say "Building accent-hold (takes a minute the first time)"
     if cargo build --release --locked --manifest-path "$REPO/accent-hold/Cargo.toml"; then
-      put "$REPO/accent-hold/target/release/accent-hold" "$BIN/accent-hold"
+      copy "$REPO/accent-hold/target/release/accent-hold" "$BIN/accent-hold"
     else
       warn "accent-hold failed to build; everything else still works."
     fi

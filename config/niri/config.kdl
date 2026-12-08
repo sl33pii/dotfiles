@@ -1,5 +1,6 @@
-// Gruvbox/sand rice — adapted from github.com/dybdeskarphet/dotfiles
-// outputs.kdl is per-machine: install.sh creates a stub and never overwrites it.
+// niri, gruvbox. Split into one file per topic under src/.
+// outputs.kdl and local.kdl are per-machine: install.sh creates them and never
+// overwrites them, and they are not tracked in the dotfiles repo.
 include "src/internal.kdl"
 include "src/input.kdl"
 include "src/visual.kdl"
@@ -8,3 +9,4 @@ include "src/rules.kdl"
 include "src/recents.kdl"
 include "src/keybindings.kdl"
 include "src/outputs.kdl"
+include "src/local.kdl"

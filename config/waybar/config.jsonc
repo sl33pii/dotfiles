@@ -1,8 +1,9 @@
 // -*- mode: jsonc -*-
-// Adapted from github.com/dybdeskarphet/dotfiles
-// Battery, backlight and network devices are auto-detected by waybar;
-// install.sh fills in the CPU temperature sensor.
+// Battery, backlight and network devices are auto-detected by waybar.
+// local.jsonc is per-machine (written by install.sh, not tracked): it holds the
+// "temperature#cpu" module, because the sensor path differs on every machine.
 {
+  "include": ["~/.config/waybar/local.jsonc"],
   "position": "top",
   "height": 26,
   "spacing": 0,
@@ -79,12 +80,6 @@
     "interval": 2,
     "format": " <span foreground=\"#e8e1dd\">{usage}%</span>",
     "on-click": "footclient htop || foot htop"
-  },
-  "temperature#cpu": {
-    "critical-threshold": 90,
-    "interval": 2,
-    "format-critical": " {temperatureC}°C",
-    "format": " <span foreground=\"#e8e1dd\">{temperatureC}°C</span>"
   },
   "memory": {
     "interval": 2,
