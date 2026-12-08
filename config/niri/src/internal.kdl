@@ -1,0 +1,12 @@
+prefer-no-csd
+
+environment {
+  ELECTRON_OZONE_PLATFORM_HINT "auto"
+  QT_QPA_PLATFORM "wayland;xcb"
+  QT_WAYLAND_DISABLE_WINDOWDECORATION "1"
+  SDL_VIDEODRIVER "wayland,x11"
+  XDG_CURRENT_DESKTOP "niri"
+}
+
+screenshot-path "~/Pictures/Screenshots/%Y-%m-%d_%H.%M.%S.png"
+spawn-sh-at-startup "~/.config/niri/src/autostart.sh"

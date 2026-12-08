@@ -1,0 +1,38 @@
+#!/bin/bash
+# Restart waybar when it hangs after a monitor disappears mid-hotplug.
+#
+# If niri closes a new layer surface because its output is already gone,
+# gtk-layer-shell (0.10.0) loops forever in custom_shell_surface_on_window_map
+# doing Wayland roundtrips. Waybar's main thread then makes tens of thousands of
+# context switches per second, which is the signature detected here.
+#
+# Don't put "waybar" in this script's name: `pkill -RTMIN+N waybar` and
+# `pkill -SIGUSR1 waybar` match substrings and would kill it.
+INTERVAL=2      # seconds between samples
+LIMIT=5000      # main-thread voluntary context switches per second
+STRIKES=3       # consecutive samples over LIMIT before restarting
+log="$HOME/.cache/logs/autostart/waybar.log"
+
+switches() { awk '/^voluntary_ctxt_switches/ {print $2}' "/proc/$1/task/$1/status" 2>/dev/null; }
+
+last_pid= last= hits=0
+while sleep "$INTERVAL"; do
+  pid=$(pgrep -o -x -u "$UID" waybar)
+  now=${pid:+$(switches "$pid")}
+  if [[ -z $now || $pid != "$last_pid" ]]; then
+    last_pid=$pid last=$now hits=0
+    continue
+  fi
+  rate=$(( (now - last) / INTERVAL ))
+  last=$now
+  if (( rate > LIMIT )); then hits=$((hits + 1)); else hits=0; fi
+  (( hits >= STRIKES )) || continue
+
+  echo "$(date '+%F %T') waybar $pid hung ($rate switches/s), restarting"
+  kill "$pid" 2>/dev/null
+  for _ in {1..10}; do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+  kill -KILL "$pid" 2>/dev/null   # a hung main thread may ignore SIGTERM
+  while kill -0 "$pid" 2>/dev/null; do sleep 0.1; done
+  waybar >>"$log" 2>&1 &
+  last_pid= last= hits=0
+done

@@ -1,0 +1,10 @@
+// Gruvbox/sand rice — adapted from github.com/dybdeskarphet/dotfiles
+// outputs.kdl is per-machine: install.sh creates a stub and never overwrites it.
+include "src/internal.kdl"
+include "src/input.kdl"
+include "src/visual.kdl"
+include "src/layout.kdl"
+include "src/rules.kdl"
+include "src/recents.kdl"
+include "src/keybindings.kdl"
+include "src/outputs.kdl"

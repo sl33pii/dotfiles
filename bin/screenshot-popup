@@ -1,0 +1,185 @@
+#!/usr/bin/python3 -I
+"""Spectacle-style screenshot thumbnail for niri.
+
+Watches the screenshot folder; for every new image it shows a small floating
+thumbnail (app-id "screenshot-popup", placed by a niri window rule) that can be
+dragged into any app (Discord, WhatsApp, browsers, terminals...).
+
+  left-drag   drop the file (as a file and as image data)
+  left-click  open the image
+  right-click dismiss
+Auto-dismisses after TIMEOUT seconds unless the pointer is over it.
+"""
+import os
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk  # noqa: E402
+
+WATCH_DIR = os.path.expanduser("~/Pictures/Screenshots")
+THUMB_WIDTH = 260
+THUMB_MAX_H = 220
+DRAG_ICON_WIDTH = 160
+TIMEOUT = 8
+IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp")
+
+CSS = b"""
+window.screenshot-popup { background: transparent; }
+.thumb-frame {
+  background: #282828;
+  border: 2px solid #98971a;
+  border-radius: 8px;
+  padding: 4px;
+}
+.thumb-frame picture { border-radius: 5px; }
+.thumb-hint { color: #98971a; font-size: 9pt; margin-top: 3px; }
+"""
+
+
+class Popup(Gtk.ApplicationWindow):
+    def __init__(self, app, path):
+        super().__init__(application=app, title="screenshot", resizable=True)
+        self.path = path
+        self.hovered = False
+        self.add_css_class("screenshot-popup")
+
+        texture = Gdk.Texture.new_from_filename(path)
+        w, h = texture.get_width(), texture.get_height()
+        thumb_h = max(1, int(THUMB_WIDTH * h / w)) if w else THUMB_WIDTH
+
+        shown_h = min(thumb_h, THUMB_MAX_H)
+        picture = Gtk.Picture.new_for_paintable(texture)
+        # Without can_shrink the window asks for the image's full size and
+        # covers the screen; pin the window to thumbnail size instead.
+        picture.set_can_shrink(True)
+        picture.set_size_request(THUMB_WIDTH, shown_h)
+        picture.set_content_fit(Gtk.ContentFit.COVER)
+        self.set_default_size(THUMB_WIDTH + 12, shown_h + 32)
+
+        # Small drag icon (the full-resolution texture would fill the screen).
+        icon_h = max(1, DRAG_ICON_WIDTH * h // w) if w else DRAG_ICON_WIDTH
+        icon = Gdk.Texture.new_for_pixbuf(
+            GdkPixbuf.Pixbuf.new_from_file_at_scale(path, DRAG_ICON_WIDTH, icon_h, True)
+        )
+
+        hint = Gtk.Label(label="drag to share · click to open")
+        hint.add_css_class("thumb-hint")
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.add_css_class("thumb-frame")
+        box.append(picture)
+        box.append(hint)
+        self.set_child(box)
+
+        # Drag source: offer both a file (text/uri-list) and the PNG itself.
+        gfile = Gio.File.new_for_path(path)
+        file_provider = Gdk.ContentProvider.new_for_value(
+            Gdk.FileList.new_from_list([gfile])
+        )
+        image_provider = Gdk.ContentProvider.new_for_value(texture)
+        content = Gdk.ContentProvider.new_union([file_provider, image_provider])
+
+        drag = Gtk.DragSource(actions=Gdk.DragAction.COPY)
+        drag.connect("prepare", lambda *_: content)
+        drag.connect(
+            "drag-begin",
+            lambda src, d: src.set_icon(icon, DRAG_ICON_WIDTH // 2, icon_h // 2),
+        )
+        drag.connect("drag-end", self.on_drag_end)
+        picture.add_controller(drag)
+
+        click = Gtk.GestureClick(button=0)
+        click.connect("released", self.on_click)
+        box.add_controller(click)
+
+        motion = Gtk.EventControllerMotion()
+        motion.connect("enter", lambda *_: setattr(self, "hovered", True))
+        motion.connect("leave", self.on_leave)
+        box.add_controller(motion)
+
+        self.timer = GLib.timeout_add_seconds(TIMEOUT, self.on_timeout)
+
+    def on_drag_end(self, _src, _drag, delete_data):
+        self.close()
+
+    def on_click(self, gesture, n_press, _x, _y):
+        if gesture.get_current_button() == 1:
+            subprocess.Popen(["xdg-open", self.path], start_new_session=True)
+        self.close()
+
+    def on_leave(self, *_):
+        self.hovered = False
+        GLib.source_remove(self.timer)
+        self.timer = GLib.timeout_add_seconds(3, self.on_timeout)
+
+    def on_timeout(self):
+        if self.hovered:
+            return True  # keep waiting
+        self.close()
+        return False
+
+
+class App(Gtk.Application):
+    def __init__(self):
+        super().__init__(
+            application_id="dev.local.ScreenshotPopup",
+            flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE,
+        )
+        self.popup = None
+        self.monitor = None
+
+    def do_startup(self):
+        Gtk.Application.do_startup(self)
+        self.hold()  # keep running with no windows open
+        css = Gtk.CssProvider()
+        css.load_from_data(CSS, len(CSS))
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        os.makedirs(WATCH_DIR, exist_ok=True)
+        self.monitor = Gio.File.new_for_path(WATCH_DIR).monitor_directory(
+            Gio.FileMonitorFlags.WATCH_MOVES, None
+        )
+        self.monitor.connect("changed", self.on_dir_changed)
+
+    def do_command_line(self, cmdline):
+        # `screenshot-popup FILE` shows FILE right away (also works when the
+        # daemon is already running: the call is forwarded to it).
+        for arg in cmdline.get_arguments()[1:]:
+            if os.path.isfile(arg):
+                self.show(os.path.abspath(arg))
+        return 0
+
+    def on_dir_changed(self, _mon, gfile, other, event):
+        if event == Gio.FileMonitorEvent.CHANGES_DONE_HINT:
+            target = gfile
+        elif event == Gio.FileMonitorEvent.MOVED_IN:
+            target = gfile
+        elif event == Gio.FileMonitorEvent.RENAMED and other is not None:
+            target = other
+        else:
+            return
+        path = target.get_path()
+        if path and path.lower().endswith(IMAGE_EXT) and not os.path.basename(path).startswith("."):
+            # tiny delay so the encoder has fully flushed the file
+            GLib.timeout_add(150, lambda: (self.show(path), False)[1])
+
+    def show(self, path):
+        try:
+            popup = Popup(self, path)
+        except GLib.Error as e:
+            print(f"screenshot-popup: cannot load {path}: {e.message}", file=sys.stderr)
+            return
+        if self.popup is not None:
+            self.popup.close()
+        self.popup = popup
+        popup.present()
+
+
+if __name__ == "__main__":
+    sys.exit(App().run(sys.argv))

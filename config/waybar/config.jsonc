@@ -1,0 +1,178 @@
+// -*- mode: jsonc -*-
+// Adapted from github.com/dybdeskarphet/dotfiles
+// Battery, backlight and network devices are auto-detected by waybar;
+// install.sh fills in the CPU temperature sensor.
+{
+  "position": "top",
+  "height": 26,
+  "spacing": 0,
+  "reload_style_on_change": true,
+
+  "modules-left": [
+    "clock",
+    "battery",
+    "group/cpuntemp",
+    "memory",
+    "disk",
+    "privacy",
+    "custom/mic"
+  ],
+  "modules-center": ["niri/window"],
+  "modules-right": [
+    "tray",
+    "custom/dnd",
+    "group/pulseaudionslider",
+    "group/backlightnslider",
+    "bluetooth",
+    "network",
+    "niri/workspaces"
+  ],
+
+  "group/cpuntemp": {
+    "orientation": "horizontal",
+    "modules": ["cpu", "temperature#cpu"]
+  },
+  "group/pulseaudionslider": {
+    "orientation": "horizontal",
+    "modules": ["pulseaudio", "pulseaudio/slider"]
+  },
+  "group/backlightnslider": {
+    "orientation": "horizontal",
+    "modules": ["backlight", "backlight/slider"]
+  },
+
+  "clock": {
+    "format": "<span font_desc='Mulish 13' weight='900'>{:%H:%M}</span>",
+    "interval": 1,
+    "format-alt": "{:L%H:%M:%S  │ %F │ %B │ %A}",
+    "tooltip-format": "<tt><small>{calendar}</small></tt>",
+    "on-click-right": "waybar-scripts copy_date",
+    "calendar": {
+      "mode": "year",
+      "mode-mon-col": 3,
+      "weeks-pos": "right",
+      "on-scroll": 1,
+      "format": {
+        "months": "<span color='#e8e1dd'><b>{}</b></span>",
+        "days": "<span color='#e8e1dd'><b>{}</b></span>",
+        "weeks": "<span color='#efe0cf'><b>W{}</b></span>",
+        "weekdays": "<span color='#efe0cf'><b>{}</b></span>",
+        "today": "<span bgcolor='#efe0cf' color='#000000'><b>{}</b></span>"
+      }
+    },
+    "actions": {
+      "on-click-middle": "mode",
+      "on-scroll-up": "shift_up",
+      "on-scroll-down": "shift_down"
+    }
+  },
+  "battery": {
+    "interval": 20,
+    "states": { "warning": 30, "critical": 15 },
+    "format": "{icon} <span foreground=\"#e8e1dd\">{capacity}%</span>",
+    "format-charging": "{icon}󱐋 <span foreground=\"#e8e1dd\">{capacity}%</span>",
+    "format-plugged": "󰚥 <span foreground=\"#e8e1dd\">{capacity}%</span>",
+    "format-icons": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
+    "tooltip-format": "{timeTo}\n{power:.1f} W"
+  },
+  "cpu": {
+    "interval": 2,
+    "format": " <span foreground=\"#e8e1dd\">{usage}%</span>",
+    "on-click": "footclient htop || foot htop"
+  },
+  "temperature#cpu": {
+    "critical-threshold": 90,
+    "interval": 2,
+    "format-critical": " {temperatureC}°C",
+    "format": " <span foreground=\"#e8e1dd\">{temperatureC}°C</span>"
+  },
+  "memory": {
+    "interval": 2,
+    "format": " <span foreground=\"#e8e1dd\">{}%</span>",
+    "tooltip-format": "{used:0.1f}GiB used\n{avail:0.1f}GiB available",
+    "on-click": "footclient htop || foot htop"
+  },
+  "disk": {
+    "interval": 60,
+    "format": "󰋊 <span foreground=\"#e8e1dd\">{percentage_used}%</span>",
+    "tooltip-format": "Free: {free} ({percentage_free}%)\nTotal: {total}",
+    "path": "/"
+  },
+  "privacy": {
+    "icon-spacing": 4,
+    "icon-size": 12,
+    "transition-duration": 250,
+    "modules": [
+      { "type": "screenshare", "tooltip": true, "tooltip-icon-size": 24 },
+      { "type": "audio-in", "tooltip": true, "tooltip-icon-size": 24 }
+    ]
+  },
+  "custom/mic": {
+    "exec": "waybar-scripts mic_icon",
+    "on-click": "mediacontrol togglemic",
+    "interval": "once",
+    "tooltip": false,
+    "signal": 5
+  },
+  "custom/dnd": {
+    "exec": "waybar-scripts do_not_disturb",
+    "on-click": "shortcuts -d",
+    "interval": "once",
+    "signal": 4
+  },
+  "niri/window": {
+    "format": "{}",
+    "separate-outputs": true,
+    "max-length": 40
+  },
+  "tray": {
+    "icon-size": 15,
+    "spacing": 10
+  },
+  "pulseaudio": {
+    "format": "{volume} {icon}",
+    "format-bluetooth": "{volume} {icon}<span size='small'></span>",
+    "format-muted": "󰝟",
+    "format-icons": {
+      "headphone": "󰋋",
+      "headset": "󰋎",
+      "default": ["󰕿", "󰖀", "󰕾"]
+    },
+    "tooltip-format": "{desc}",
+    "scroll-step": 1,
+    "on-click": "mediacontrol volume toggle",
+    "on-click-right": "pavucontrol"
+  },
+  "pulseaudio/slider": { "min": 0, "max": 100, "orientation": "horizontal" },
+  "backlight": {
+    "format": "{percent} {icon}",
+    "format-icons": ["󰃞", "󰃟", "󰃝", "󰃠"],
+    "tooltip": false
+  },
+  "backlight/slider": {
+    "min": 1,
+    "max": 100,
+    "orientation": "horizontal"
+  },
+  "bluetooth": {
+    "format": "󰂯 <span foreground=\"#e8e1dd\">{status}</span>",
+    "format-on": "󰂯",
+    "format-off": "󰂲",
+    "format-disabled": "󰂲",
+    "format-connected": "󰂱 <span foreground=\"#e8e1dd\">{device_alias}</span>",
+    "tooltip-format-connected": "{device_enumerate}",
+    "tooltip-format-enumerate-connected": "{device_alias}: {device_address}",
+    "max-length": 20
+  },
+  "network": {
+    "interval": 2,
+    "format-wifi": "{signalStrength} 󰤨 <span foreground=\"#efe0cf\"></span> <span foreground=\"#e8e1dd\">{bandwidthDownBytes}</span>  <span foreground=\"#efe0cf\"></span> <span foreground=\"#e8e1dd\">{bandwidthUpBytes}</span>",
+    "format-disconnected": "󰤭 Disconnected",
+    "tooltip-format-wifi": "SSID: {essid}\nIP: {ipaddr}",
+    "on-click": "nm-connection-editor",
+    "max-length": 50
+  },
+  "niri/workspaces": {
+    "format": "{icon}"
+  }
+}

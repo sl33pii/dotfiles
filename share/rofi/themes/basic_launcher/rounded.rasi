@@ -1,0 +1,98 @@
+/*******************************************************************************
+ * ROUNDED THEME FOR ROFI 
+ * User                 : LR-Tech               
+ * Theme Repo           : https://github.com/lr-tech/rofi-themes-collection
+ *******************************************************************************/
+
+@import "colors.rasi"
+
+* {
+    background-color:   transparent;
+    margin:     0px;
+    padding:    0px;
+    spacing:    0px;
+    text-color:         @textfg;
+}
+
+window {
+    border-radius:  12px;
+    border:         0px;
+    location:       north;
+    anchor:         north;
+    y-offset:       180px;
+    width:          640;
+}
+
+mainbox {
+    padding: 15px;
+}
+
+inputbar {
+    children:   [ prompt, entry ];
+    margin: 0px 0px 8px 0px;
+    border: 2.5px;
+    background-color:   @windowbg;
+    border: 0px;
+    border: 2.5px;
+    border-color: @borderfg;
+    border-radius:  12px;
+    vertical-align: 0.5;
+}
+
+prompt {
+    font:   "proportional_font Bold 13";
+    text-color: @fg2;
+    padding: 13px 4px 13px 16px;
+    vertical-align: 0.5;
+}
+
+entry {
+    border: 0px;
+    padding: 13px;
+    vertical-align: 0.5;
+}
+
+message {
+    background-color:   @windowbg;
+    border-color:       @windowbg;
+    border-radius:      12px;
+    margin: 0 0 12px 0;
+    padding: 10px;
+}
+
+textbox {
+    padding:    8px 24px;
+    text-color: @fg2;
+    background-color:   @colorbg;
+    border: 2.0px;
+    border-color: @borderfg;
+    border-radius:  12px;
+}
+
+element {
+    border-radius: 8px;
+    padding:        11px 16px;
+    spacing:        8px;
+}
+
+element normal active {
+    text-color: @textfg;
+}
+
+element selected normal, element selected active {
+    background-color: @transparentcolorbg;
+    text-color: @fg2;
+    border: 2px;
+    border-color: @borderfg;
+}
+
+element-icon {
+    size:           1.5em;
+    vertical-align: 0.5;
+}
+
+element-text {
+    text-color: inherit;
+    vertical-align: 0.5;
+    vertical-align: 0.5;
+}

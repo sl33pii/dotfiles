@@ -1,0 +1,9 @@
+#!/bin/bash
+case $1 in
+mic_icon)
+  wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q MUTED && echo "󰍭 muted" || echo "" ;;
+do_not_disturb)
+  [ "$(dunstctl is-paused 2>/dev/null)" = true ] && printf '󰂛\nPress Mod+Shift+B\n' || echo "" ;;
+copy_date)
+  date +%F | wl-copy && dunstify -a waybar -r 9326 -i edit-copy -t 3000 "date copied" "$(date +%F)" ;;
+esac

@@ -1,0 +1,16 @@
+// Mirrors the Plasma settings (kxkbrc / kcminputrc)
+input {
+    keyboard {
+        xkb {
+            options "caps:escape"
+        }
+        repeat-delay 300
+        repeat-rate 50
+        numlock
+    }
+    touchpad {
+        tap
+        dwt                 // ignore the touchpad while typing (stops palm taps switching windows)
+        disabled-on-external-mouse
+    }
+}

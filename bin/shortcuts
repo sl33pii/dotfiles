@@ -1,0 +1,12 @@
+#!/bin/bash
+case $1 in
+-d|--do-not-disturb)
+  dunstctl set-paused toggle; pkill -RTMIN+4 waybar
+  [ "$(dunstctl is-paused)" = false ] && dunstify -a "shortcuts" -i notifications -u low -r 341 "do not disturb is off" ;;
+-n|--show-ntfy-history)
+  dunstctl history | jq -r '.data[0][] | "\(.appname.data)  │  \(.summary.data)  \(.body.data)"' \
+    | rofi -dmenu -i -p '󰂚   history' -theme ~/.local/share/rofi/themes/basic_launcher/rounded_with_listview.rasi \
+      -theme-str 'listview { columns: 1; lines: 8; }' >/dev/null ;;
+-t|--waybar-toggle) pkill -SIGUSR1 waybar ;;
+*) echo "usage: $(basename "$0") -d (dnd) | -n (history) | -t (waybar)"; exit 1 ;;
+esac

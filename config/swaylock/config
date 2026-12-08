@@ -1,0 +1,26 @@
+# Sand/gruvbox lock screen (replacement for hyprlock)
+image=~/Pictures/Wallpapers/wallpaper_full_blur.png
+scaling=fill
+font=Mulish
+indicator-radius=90
+indicator-thickness=6
+inside-color=1d2021cc
+inside-clear-color=1d2021cc
+inside-ver-color=1d2021cc
+inside-wrong-color=9d0006cc
+ring-color=504945
+ring-clear-color=d5c4a1
+ring-ver-color=fabd2f
+ring-wrong-color=fb4934
+key-hl-color=fabd2f
+bs-hl-color=fb4934
+line-color=00000000
+line-clear-color=00000000
+line-ver-color=00000000
+line-wrong-color=00000000
+separator-color=00000000
+text-color=ebdbb2
+text-clear-color=ebdbb2
+text-ver-color=ebdbb2
+text-wrong-color=fbf1c7
+show-failed-attempts

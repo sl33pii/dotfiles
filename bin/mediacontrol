@@ -1,0 +1,26 @@
+#!/bin/bash
+# Volume / mic / backlight with dunst progress-bar OSD (replaces syshud).
+osd() { # osd <id> <icon> <title> <value>
+  command -v dunstify >/dev/null || return 0
+  dunstify -a niri-osd -u low -t 1200 -r "$1" -i "$2" -h "int:value:$4" "$3" "$4%"
+}
+vol() { wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk '{printf "%d", $2*100}'; }
+muted() { wpctl get-volume "$1" | grep -q MUTED; }
+bl() { brightnessctl -m | awk -F, '{gsub("%","",$4); print $4}'; }
+
+case "$1:$2" in
+volume:up)     wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+; osd 9901 audio-volume-high volume "$(vol)" ;;
+volume:down)   wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-;        osd 9901 audio-volume-low volume "$(vol)" ;;
+volume:full)   wpctl set-volume @DEFAULT_AUDIO_SINK@ 100% ;;
+volume:off)    wpctl set-volume @DEFAULT_AUDIO_SINK@ 0% ;;
+volume:toggle) wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+               if muted @DEFAULT_AUDIO_SINK@; then osd 9901 audio-volume-muted muted 0; else osd 9901 audio-volume-high volume "$(vol)"; fi ;;
+togglemic:*)   wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle; pkill -RTMIN+5 waybar
+               if muted @DEFAULT_AUDIO_SOURCE@; then dunstify -a niri-osd -u low -t 1200 -r 9903 -i microphone-sensitivity-muted "microphone muted"
+               else dunstify -a niri-osd -u low -t 1200 -r 9903 -i audio-input-microphone "microphone on"; fi ;;
+backlight:up)   brightnessctl -q --class=backlight set +5%;  osd 9902 display-brightness brightness "$(bl)" ;;
+backlight:down) brightnessctl -q --class=backlight set 5%-;  osd 9902 display-brightness brightness "$(bl)" ;;
+backlight:full) brightnessctl -q --class=backlight set 100% ;;
+backlight:off)  brightnessctl -q --class=backlight set 1% ;;
+*) echo "usage: $(basename "$0") volume <up|down|full|off|toggle> | togglemic | backlight <up|down|full|off>"; exit 1 ;;
+esac

@@ -1,0 +1,38 @@
+layout {
+    gaps 6
+    background-color "transparent"
+    center-focused-column "on-overflow"
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+    }
+    default-column-width { proportion 0.5; }
+
+    border {
+        width 2
+        active-color "#fabd2f"
+        inactive-color "#504945"
+        urgent-color "#cc241d"
+    }
+    focus-ring { off; }
+    shadow {
+        on
+        softness 20
+        spread 2
+        offset x=0 y=4
+        color "#0008"
+    }
+    insert-hint {
+        color "#fabd2faa"
+    }
+    tab-indicator {
+        active-color "#fabd2f"
+        inactive-color "#504945"
+    }
+}
+
+window-rule {
+    geometry-corner-radius 5
+    clip-to-geometry true
+}

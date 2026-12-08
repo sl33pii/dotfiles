@@ -1,0 +1,21 @@
+#!/bin/bash
+theme=~/.local/share/rofi/themes/basic_launcher/rounded_with_listview.rasi
+menu() { rofi -dmenu -theme "$theme" -p "$1"; }
+
+reload_menu() {
+  case $(printf '󱂬  reload niri\n  reload waybar\n󰎟  reload dunst\n  reload foot server\n' | menu "󰑓   reload") in
+  *niri)   niri msg action load-config-file && dunstify -a quickmenu -i view-refresh -u low -r 876 "niri reloaded" ;;
+  *waybar) pkill -x waybar; sleep 0.3; setsid -f waybar >/dev/null 2>&1; dunstify -a quickmenu -i view-refresh -u low -r 876 "waybar reloaded" ;;
+  *dunst)  pkill -x dunst; sleep 0.3; setsid -f dunst >/dev/null 2>&1; sleep 0.5; dunstify -a quickmenu -i view-refresh -u low -r 876 "dunst reloaded" ;;
+  *server) pkill -f 'foot --server'; setsid -f foot --server >/dev/null 2>&1 ;;
+  esac
+}
+
+case $(printf '󰑓   reload\n󰌾   lock\n󰤄   suspend\n󰍃   log out\n󰜉   reboot\n󰐥   power off\n' | menu "   quick menu") in
+*reload)    reload_menu ;;
+*lock)      swaylock -f ;;
+*suspend)   systemctl suspend ;;
+*"log out") niri msg action quit --skip-confirmation ;;
+*reboot)    systemctl reboot ;;
+*"power off") systemctl poweroff ;;
+esac

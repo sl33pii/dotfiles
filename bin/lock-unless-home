@@ -1,0 +1,18 @@
+#!/bin/bash
+# Lock with swaylock unless connected to a trusted Wi-Fi network.
+# Trusted networks are NetworkManager connection UUIDs (not SSIDs, so a fake
+# network that only copies the name won't count), one per line in
+#   ~/.config/lock-unless-home/trusted
+# Get one with:  nmcli -g connection.uuid con show "<name>"
+# No file (the default) means: always lock.
+list="${XDG_CONFIG_HOME:-$HOME/.config}/lock-unless-home/trusted"
+
+if [[ -r $list ]] && command -v nmcli >/dev/null; then
+  active=$(nmcli -t -f UUID,STATE con show --active 2>/dev/null)
+  while read -r uuid _; do
+    [[ -z $uuid || $uuid == \#* ]] && continue
+    grep -qx "$uuid:activated" <<<"$active" && exit 0
+  done <"$list"
+fi
+
+exec swaylock -f "$@"
