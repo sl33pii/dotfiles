@@ -6,10 +6,12 @@ phone or macOS).
 
 Adapted from [dybdeskarphet/dotfiles](https://github.com/dybdeskarphet/dotfiles).
 
+![niri desktop with fastfetch, btop and the config tree in foot terminals](screenshot.png)
+
 ## Install (Arch Linux)
 
 ```sh
-git clone <this repo> ~/rice
+git clone https://github.com/sl33pii/rice.git ~/rice
 cd ~/rice
 ./install.sh
 ```
