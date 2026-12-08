@@ -1,4 +1,5 @@
 // niri, gruvbox. Split into one file per topic under src/.
+// tinge.kdl holds the wallpaper colours written by `tinge apply`.
 // outputs.kdl and local.kdl are per-machine: install.sh creates them and never
 // overwrites them, and they are not tracked in the dotfiles repo.
 include "src/internal.kdl"
@@ -9,4 +10,5 @@ include "src/rules.kdl"
 include "src/recents.kdl"
 include "src/keybindings.kdl"
 include "src/outputs.kdl"
+include "src/tinge.kdl"
 include "src/local.kdl"

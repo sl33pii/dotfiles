@@ -5,6 +5,8 @@
  *******************************************************************************/
 
 @import "colors.rasi"
+/* Wallpaper colours written by tinge (empty until you run `tinge apply`). */
+@import "~/.config/rofi/tinge.rasi"
 
 * {
     background-color:   transparent;

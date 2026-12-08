@@ -10,7 +10,10 @@ run() { # run <process-name> <command...>
   pgrep -x "$name" >/dev/null || "$@" >"$log/$name.log" 2>&1 &
 }
 
-run swaybg      swaybg -m fill -i "$HOME/Pictures/Wallpapers/wallpaper.png"
+# The wallpaper last set with `tinge apply` (its config keeps this symlink).
+wallpaper="$HOME/.local/state/tinge/wallpaper"
+[ -e "$wallpaper" ] || wallpaper="$HOME/Pictures/Wallpapers/wallpaper.png"
+run swaybg      swaybg -m fill -i "$wallpaper"
 run waybar      waybar
 run bar-watchdog bar-watchdog   # restarts waybar if it hangs on monitor hotplug (~/.local/bin)
 run dunst       dunst

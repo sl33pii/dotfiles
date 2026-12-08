@@ -1,0 +1,63 @@
+# tinge: recolour the desktop from a wallpaper (github.com/sl33pii/tinge).
+#
+#   tinge preview <image>    look at the scheme, change nothing
+#   tinge apply <image>      set the wallpaper and recolour everything
+#
+# Every target below is a file of its own that is loaded *after* the gruvbox
+# defaults, so nothing tracked in the dotfiles repo is ever overwritten.
+# To go back to gruvbox, empty those files (or re-create them by deleting
+# them and running install.sh) and restart the applications.
+
+# "dark" or "light". `--mode` on the command line overrides this.
+mode = "dark"
+
+# The bar is at the top: its accent is chosen to stand out from that strip
+# of the wallpaper.
+bar_edge = "top"
+
+# Run after all files are written, with TINGE_WALLPAPER and TINGE_MODE set.
+hooks = [
+    # Show the wallpaper.
+    "pkill -x swaybg; setsid -f swaybg -m fill -i \"$TINGE_WALLPAPER\" >/dev/null 2>&1",
+    # Remember it: niri's autostart.sh shows this one again at login.
+    "mkdir -p ~/.local/state/tinge && ln -sfn \"$TINGE_WALLPAPER\" ~/.local/state/tinge/wallpaper",
+]
+
+# --- generic exports, handy for scripts --------------------------------------
+
+[[template]]
+source = "colors.json"
+target = "~/.cache/tinge/colors.json"
+
+[[template]]
+source = "colors.sh"
+target = "~/.cache/tinge/colors.sh"
+
+# --- applications ------------------------------------------------------------
+
+# foot.ini includes this after colors.ini. Only new terminals change.
+[[template]]
+source = "foot.ini"
+target = "~/.config/foot/tinge.ini"
+
+# style.css imports this after colors.css.
+[[template]]
+source = "waybar.css"
+target = "~/.config/waybar/tinge.css"
+reload = "pkill -USR2 -x waybar"
+
+# Files in dunstrc.d override dunstrc.
+[[template]]
+source = "dunst.conf"
+target = "~/.config/dunst/dunstrc.d/50-tinge.conf"
+reload = "dunstctl reload"
+
+# The basic_launcher rofi theme imports this after its own colors.rasi.
+[[template]]
+source = "rofi.rasi"
+target = "~/.config/rofi/tinge.rasi"
+
+# config.kdl includes this after the other files; niri reloads by itself.
+[[template]]
+source = "niri.kdl"
+target = "~/.config/niri/src/tinge.kdl"
