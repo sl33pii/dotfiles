@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the niri + waybar gruvbox rice for the current user.
-# Supports Arch, Fedora, Ubuntu 26.04+ and Linux Mint 27+ (see README.md).
+# Supports Arch, Fedora, Ubuntu 26.04+, Linux Mint 27+ and Debian 13+.
 #
 #   ./install.sh                install packages, build accent-hold, copy configs
 #   ./install.sh --no-packages  skip the package manager (any distro; see README)
@@ -115,7 +115,7 @@ install_fedora() {
   done
 }
 
-# Ubuntu 26.04 or newer, and Linux Mint on that base (Mint 27+). niri and
+# Ubuntu 26.04+, Linux Mint on that base (Mint 27+) and Debian 13+. niri and
 # xwayland-satellite aren't packaged there, so they are built from source
 # (about 10 minutes) and installed to /usr/local.
 UBUNTU_REQUIRED=(
@@ -127,7 +127,7 @@ UBUNTU_REQUIRED=(
   python3 python3-gi gir1.2-gtk-4.0 xwayland
 )
 UBUNTU_OPTIONAL=(
-  pavucontrol network-manager-gnome htop
+  pavucontrol htop
   tesseract-ocr tesseract-ocr-eng
   breeze-cursor-theme
 )
@@ -191,6 +191,12 @@ install_ubuntu() {
       exit 1
       ;;
     esac
+  elif [[ ${ID:-} == debian ]]; then
+    # Debian 13 (trixie) and newer; testing/sid have no VERSION_ID.
+    if [[ -n ${VERSION_ID:-} ]] && ((VERSION_ID < 13)); then
+      warn "Debian $VERSION_ID is too old: its Rust cannot build niri. Debian 13 or newer is needed."
+      exit 1
+    fi
   elif ! dpkg --compare-versions "${VERSION_ID:-0}" ge 26.04; then
     warn "Ubuntu ${VERSION_ID:-?} is too old: waybar and rofi there predate niri/Wayland support."
     warn "Ubuntu 26.04 or newer is needed."
@@ -206,6 +212,10 @@ install_ubuntu() {
     sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$pkg" ||
       warn "optional package $pkg not installed"
   done
+  # nm-connection-editor: the package was renamed in newer releases.
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y network-manager-applet 2>/dev/null ||
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y network-manager-gnome ||
+    warn "optional package network-manager-applet not installed"
   BUILD_CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/rice-build
   mkdir -p "$BUILD_CACHE"
   command -v niri >/dev/null || build_niri
@@ -221,6 +231,7 @@ if ((packages)); then
     *" arch "*) distro=arch ;;
     *" fedora "*) distro=fedora ;;
     *" ubuntu "*) [[ ${ID:-} == ubuntu || ${ID:-} == linuxmint ]] && distro=ubuntu ;;
+    *" debian "*) [[ ${ID:-} == debian ]] && distro=ubuntu ;;
     *" linuxmint "*) distro=ubuntu ;; # LMDE: rejected with a message in install_ubuntu
     esac
   fi
@@ -229,7 +240,7 @@ if ((packages)); then
   fedora) install_fedora ;;
   ubuntu) install_ubuntu ;;
   *)
-    warn "packages are installed automatically only on Arch, Fedora, Ubuntu 26.04+ and Linux Mint 27+."
+    warn "packages are installed automatically only on Arch, Fedora, Debian 13+, Ubuntu 26.04+ and Linux Mint 27+."
     warn "Install the programs listed in README.md yourself, then re-run with --no-packages."
     exit 1
     ;;
@@ -338,9 +349,18 @@ if [[ ! -d /usr/share/icons/breeze_cursors && ! -d $DATA/icons/breeze_cursors ]]
   sed -i 's/xcursor-theme "breeze_cursors"/xcursor-theme "Adwaita"/' "$CONFIG/niri/src/visual.kdl"
 fi
 
-# foot older than 1.26 calls the color section [colors] instead of [colors-dark].
+# Older foot (Ubuntu 26.04, Debian 13) calls the color section [colors] and
+# lacks a few newer options: rename the section, then drop each line it rejects.
 if command -v foot >/dev/null && ! foot --check-config >/dev/null 2>&1; then
   sed -i 's/^\[colors-dark\]$/[colors]/' "$CONFIG/foot/colors.ini"
+  for _ in 1 2 3 4 5 6 7 8; do
+    foot_err=$(foot --check-config 2>&1) && break
+    # " err: config.c:1486: /path/colors.ini:25: [colors].alpha-mode: …"
+    bad=$(sed -n 's/.*err: [^ ]* \([^:]*\):\([0-9]*\): .*/\1 \2/p' <<<"$foot_err" | tail -1)
+    bad_file=${bad% *} bad_line=${bad##* }
+    [[ $bad_file == "$CONFIG"/foot/* && $bad_line =~ ^[0-9]+$ ]] || break
+    sed -i "${bad_line}d" "$bad_file"
+  done
   foot --check-config >/dev/null 2>&1 ||
     warn "foot rejects ~/.config/foot/foot.ini; run 'foot --check-config' to see why."
 fi

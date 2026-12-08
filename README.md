@@ -1,17 +1,23 @@
 # rice
 
-Gruvbox [niri](https://github.com/YaLTeR/niri) desktop: waybar, dunst, foot, rofi,
-swaylock, snappy spring animations, and `accent-hold` (hold `n` to get `ñ`, like on a
-phone or macOS).
-
-Adapted from [dybdeskarphet/dotfiles](https://github.com/dybdeskarphet/dotfiles).
+Gruvbox [niri](https://github.com/YaLTeR/niri) desktop with a one-command installer for
+Arch, Fedora, Debian, Ubuntu and Linux Mint.
 
 ![niri desktop with fastfetch, btop and the config tree in foot terminals](screenshot.png)
 
-## Install
+| | |
+|---|---|
+| Compositor | niri, with spring animations and rounded, bordered windows |
+| Bar | waybar |
+| Terminal | foot |
+| Launcher and menus | rofi |
+| Notifications and volume/brightness OSD | dunst |
+| Lock screen | swaylock, locking after 5 minutes idle |
+| Extras | screenshot thumbnail you can drag into apps, OCR to clipboard, clipboard history, and `accent-hold` (hold `n` to get `ñ`, like on a phone) |
 
-Works on **Arch**, **Fedora**, **Ubuntu 26.04 or newer** and **Linux Mint 27 or newer**.
-The same script handles all of them:
+Adapted from [dybdeskarphet/dotfiles](https://github.com/dybdeskarphet/dotfiles).
+
+## Install
 
 ```sh
 git clone https://github.com/sl33pii/rice.git ~/rice
@@ -22,38 +28,57 @@ cd ~/rice
 Then log out and choose **Niri** as the session on the login screen (the gear menu on
 GDM). Your current desktop stays installed and untouched, so you can always switch back.
 
-The installer:
+| Distro | What the installer does |
+|---|---|
+| Arch | `pacman -Syu`: a full system upgrade, then the packages. |
+| Fedora | `dnf install`. Atomic variants (Silverblue, Kinoite, Aurora, Bazzite) are not handled: layer the packages with `rpm-ostree` and run `./install.sh --no-packages`. |
+| Debian 13+ | `apt install`, then builds niri and xwayland-satellite from source (see below). On Debian 13 rofi is the X11 build, so the launcher runs through Xwayland. |
+| Ubuntu 26.04+ | `apt install`, then builds niri and xwayland-satellite from source. |
+| Linux Mint 27+ | Same as Ubuntu (Mint 27 uses the Ubuntu 26.04 base). Mint 22 and older are refused because their waybar and rofi are too old. LMDE is not supported. |
 
-- installs the packages with your package manager (asks for your sudo password),
+Debian, Ubuntu and Mint do not package niri or xwayland-satellite, so the installer
+builds both and installs them to `/usr/local`. Expect 10–20 minutes and about 3 GB of
+disk for the first run.
+
+On every distro the installer also:
+
 - copies the configs to `~/.config`, the helper scripts to `~/.local/bin`, the fonts to
   `~/.local/share/fonts/rice` and the wallpapers to `~/Pictures/Wallpapers`,
 - builds `accent-hold` with cargo,
+- downloads the JetBrainsMono Nerd Font from the
+  [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) release where there is no package
+  for it (everywhere except Arch),
 - detects the CPU temperature sensor for the bar,
+- adapts the foot config if the distro's foot is an older version,
 - switches GTK apps to dark mode (this also applies inside GNOME; skip with
   `--no-gsettings`).
 
 Files it would overwrite are moved to `~/.local/state/rice-backup/<timestamp>/` first.
 It is safe to run again after a `git pull`.
 
-| Distro | What happens |
-|---|---|
-| Arch | `pacman -Syu` (full system upgrade, then the packages). |
-| Fedora | `dnf install`. The atomic variants (Silverblue, Kinoite, Aurora, Bazzite) are not handled: layer the packages with `rpm-ostree` and run `./install.sh --no-packages`. |
-| Ubuntu 26.04+ | `apt install`, then niri and xwayland-satellite are **built from source** because Ubuntu does not package them. Expect 10–20 minutes and about 3 GB of disk for the build; they are installed to `/usr/local`. |
-| Linux Mint 27+ | Same as Ubuntu (Mint 27 uses the Ubuntu 26.04 base). Mint 22 and older are refused: their waybar and rofi are too old. LMDE is not supported. |
+Options: `--no-packages` (skip the package manager), `--no-build` (skip `accent-hold`),
+`--no-gsettings`, `--help`.
 
-On Fedora, Ubuntu and Mint the JetBrainsMono Nerd Font is downloaded from the
-[Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) release, since neither packages it.
+### Other distros
 
-Any other distro: install the programs below yourself, then run
-`./install.sh --no-packages`. niri must be 25.11 or newer.
+Install the programs below yourself, then run `./install.sh --no-packages`. niri must be
+25.11 or newer.
 
 > niri, xwayland-satellite, waybar (0.11+), dunst, foot, rofi (2.0+, or rofi-wayland),
 > swaybg, swayidle, swaylock, cliphist, wl-clipboard, playerctl, brightnessctl,
 > wireplumber, jq, xdg-desktop-portal-gnome, xdg-desktop-portal-gtk, gnome-keyring, Noto
 > fonts, Papirus icons, python + PyGObject + GTK 4; optionally pavucontrol,
-> nm-connection-editor, htop, tesseract (English data); and cargo, pkgconf, wayland,
-> libxkbcommon, cairo and pango to build accent-hold.
+> nm-connection-editor, htop, tesseract (English data); and cargo (Rust 1.85+), pkgconf,
+> wayland, libxkbcommon, cairo and pango to build accent-hold.
+
+### How well tested
+
+The installer has been run end to end in containers for Fedora 44, Ubuntu 26.04,
+Debian 13 and Debian testing: packages install, niri and `accent-hold` build, and niri
+accepts the config. A container has no screen, so the desktop itself was not exercised.
+Arch has not been tested in a container; its first runs are on real hardware. Linux Mint 27 is not released yet, so that
+path was only exercised on Ubuntu 26.04 pretending to be Mint. If something breaks on your
+machine, please [open an issue](https://github.com/sl33pii/rice/issues).
 
 ## Keys
 

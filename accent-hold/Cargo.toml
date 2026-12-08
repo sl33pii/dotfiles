@@ -2,6 +2,7 @@
 name = "accent-hold"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.85"
 description = "Press-and-hold accent picker (input-method-v2) for wlroots/smithay compositors like niri"
 
 [dependencies]
