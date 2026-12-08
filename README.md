@@ -27,8 +27,8 @@ cd ~/dotfiles
 Log out and pick **Niri** as the session on the login screen. Your current desktop is
 left installed, so you can switch back at any time.
 
-The script installs the packages, symlinks the configs into place and builds
-`accent-hold`. Anything it would replace is moved to
+The script installs the packages, symlinks the configs into place and installs
+[my own small apps](#apps) from their repos. Anything it would replace is moved to
 `~/.local/state/dotfiles-backup/<timestamp>/` first, and it is safe to run again.
 
 Because the files are symlinks, keep the clone where it is. `git pull` updates the live
@@ -38,7 +38,8 @@ config, and anything you change in `~/.config` shows up in `git status`.
 |---|---|
 | `--copy` | Copy the files instead of symlinking (the clone can then be deleted). |
 | `--no-packages` | Don't touch the package manager. |
-| `--no-build` | Don't build `accent-hold`. |
+| `--no-build` | Don't build `no-tengo-enie`. |
+| `--no-apps` | Don't fetch anything from my other repos. |
 | `--no-gsettings` | Don't switch GTK apps to dark mode. |
 
 ### Supported distros
@@ -71,7 +72,7 @@ fonts, Papirus icons, python + PyGObject + GTK 4.
 
 Optional: pavucontrol, nm-connection-editor, htop, tesseract (English data).
 
-To build `accent-hold`: cargo (Rust 1.85+), pkgconf, wayland, libxkbcommon, cairo, pango.
+To build `no-tengo-enie`: cargo (Rust 1.85+), pkgconf, wayland, libxkbcommon, cairo, pango.
 
 </details>
 
@@ -85,7 +86,6 @@ To build `accent-hold`: cargo (Rust 1.85+), pkgconf, wayland, libxkbcommon, cair
 | `share/rofi/themes/` | `~/.local/share/rofi/themes/` |
 | `fonts/` | `~/.local/share/fonts/dotfiles/` (copied) |
 | `wallpapers/` | `~/Pictures/Wallpapers/` (copied, existing files kept) |
-| `accent-hold/` | built, binary copied to `~/.local/bin/` |
 
 Settings that differ per machine live in files the installer creates once and never
 touches again. They are not in the repo:
@@ -128,12 +128,25 @@ Caps Lock is remapped to Escape (`config/niri/src/input.kdl`).
 |---|---|
 | `mediacontrol` | Volume, mic and brightness keys with an on-screen bar. |
 | `quickmenu` | The power and reload menu. |
-| `screenshot` | Selection, screen, window and OCR screenshots, copied to the clipboard. |
-| `screenshot-popup` | Thumbnail of each new screenshot that you can drag into another app. |
 | `shortcuts` | Notification history, do-not-disturb, bar toggle. |
 | `lock-unless-home` | Locks the screen unless you are on a trusted Wi-Fi network. |
 | `bar-watchdog` | Restarts waybar if it hangs after a monitor is unplugged. |
-| `accent-hold` | Hold a letter to pick an accented one: `n` → `ñ`, `a` → `á`, `?` → `¿`. Details in [accent-hold/GUIA.md](accent-hold/GUIA.md) (Spanish). |
+
+## Apps
+
+These live in their own repos. The installer fetches each at a pinned commit (the hashes
+are near the bottom of `install.sh`) and installs it; nothing is copied into this repo.
+
+| App | | Installed as |
+|---|---|---|
+| [no-tengo-enie](https://github.com/sl33pii/no-tengo-enie) | Hold a letter to pick an accented one: `n` → `ñ`, `a` → `á`, `?` → `¿`. | Built with cargo, `~/.local/bin/no-tengo-enie` |
+| [screenshot-popup](https://github.com/sl33pii/screenshot-popup) | Screenshot and OCR keys, plus a thumbnail of each new screenshot that you can drag into another app. | `~/.local/bin/screenshot`, `~/.local/bin/screenshot-popup` |
+| [bonk-ranger](https://github.com/sl33pii/bonk-ranger) | File preview columns for the [Lem](https://github.com/lem-project/lem) editor's directory buffer. | `~/.config/lem/bonk-preview.lisp` |
+| [claude-mode](https://github.com/sl33pii/claude-mode) | A panel in Lem listing Claude Code sessions. | `~/.config/lem/bonk-claude.lisp` |
+
+The two Lem extensions are only installed where Lem already is (the installer does not
+build Lem). They are loaded from `~/.config/lem/init.lisp`; a file that is already there
+is left alone.
 
 ## Uninstall
 

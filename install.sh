@@ -2,10 +2,11 @@
 # Installs these dotfiles (niri, waybar, dunst, foot, rofi, swaylock) for the
 # current user. Supports Arch, Fedora, Debian 13+, Ubuntu 26.04+, Linux Mint 27+.
 #
-#   ./install.sh                install packages, build accent-hold, link configs
+#   ./install.sh                install packages, link configs, install my apps
 #   ./install.sh --copy         copy the files instead of symlinking them
 #   ./install.sh --no-packages  skip the package manager (any distro; see README)
-#   ./install.sh --no-build     skip building accent-hold (hold-a-key accents)
+#   ./install.sh --no-build     skip building no-tengo-enie (hold-a-key accents)
+#   ./install.sh --no-apps      skip everything fetched from my other repos
 #   ./install.sh --no-gsettings don't switch GTK apps to dark / set the cursor
 #
 # By default configs and scripts are symlinked into this checkout, so keep it
@@ -23,16 +24,19 @@ BIN=$HOME/.local/bin
 FONTS=$DATA/fonts/dotfiles
 # Directory name used before the repo was renamed: keep using it if it exists.
 [[ -d $DATA/fonts/rice ]] && FONTS=$DATA/fonts/rice
+# Downloaded and built sources (niri on Debian/Ubuntu, my apps everywhere).
+BUILD_CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles-build
 BACKUP=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles-backup/$(date +%Y%m%d-%H%M%S)
 
-packages=1 build=1 gsettings=1 link=1
+packages=1 build=1 gsettings=1 link=1 apps=1
 for arg in "$@"; do
   case $arg in
   --copy) link=0 ;;
   --no-packages) packages=0 ;;
   --no-build) build=0 ;;
+  --no-apps) apps=0 ;;
   --no-gsettings) gsettings=0 ;;
-  -h | --help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h | --help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) echo "unknown option: $arg (try --help)" >&2; exit 2 ;;
   esac
 done
@@ -62,7 +66,7 @@ ARCH_OPTIONAL=(
   tesseract tesseract-data-eng
   breeze-cursors
 )
-# Only needed to build accent-hold.
+# Only needed to build no-tengo-enie.
 ARCH_BUILD=(base-devel pkgconf wayland libxkbcommon cairo pango)
 
 install_arch() {
@@ -140,7 +144,7 @@ UBUNTU_OPTIONAL=(
   tesseract-ocr tesseract-ocr-eng
   breeze-cursor-theme
 )
-# Build dependencies for niri, xwayland-satellite and accent-hold.
+# Build dependencies for niri, xwayland-satellite and no-tengo-enie.
 UBUNTU_BUILD=(
   git build-essential pkg-config clang
   libudev-dev libgbm-dev libxkbcommon-dev libegl1-mesa-dev libwayland-dev
@@ -225,7 +229,6 @@ install_ubuntu() {
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y network-manager-applet 2>/dev/null ||
     sudo DEBIAN_FRONTEND=noninteractive apt-get install -y network-manager-gnome ||
     warn "optional package network-manager-applet not installed"
-  BUILD_CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles-build
   mkdir -p "$BUILD_CACHE"
   command -v niri >/dev/null || build_niri
   command -v xwayland-satellite >/dev/null || build_xwayland_satellite
@@ -450,18 +453,97 @@ if ((gsettings)) && command -v gsettings >/dev/null; then
   gsettings set org.gnome.desktop.interface cursor-theme "$cursor" || true
 fi
 
-# --- accent-hold ------------------------------------------------------------
+# --- apps -------------------------------------------------------------------
+# My own small programs live in their own repos. They are fetched at a pinned
+# commit (bump the hashes to update) and installed from there.
 
-if ((build)); then
-  if command -v cargo >/dev/null; then
-    say "Building accent-hold (takes a minute the first time)"
-    if cargo build --release --locked --manifest-path "$REPO/accent-hold/Cargo.toml"; then
-      copy "$REPO/accent-hold/target/release/accent-hold" "$BIN/accent-hold"
-    else
-      warn "accent-hold failed to build; everything else still works."
-    fi
+NO_TENGO_ENIE_REV=7a91d932d2ee6ff43161ecc9944dd3a44336a65c
+SCREENSHOT_POPUP_REV=cb3f3b9f8e5610d237ceb10f4d8e337d5e1b1bd3
+BONK_RANGER_REV=40aedd24b2c4bd25b11d01345394c8bacf7231ae
+CLAUDE_MODE_REV=8189cc70d5b909a5cce7c32a0cda09450d791ace
+
+# fetch_app <repo> <commit>: download and unpack one commit (reused on
+# re-runs); sets $app_dir. Returns non-zero if the download fails.
+fetch_app() {
+  local repo=$1 rev=$2
+  app_dir=$BUILD_CACHE/$repo-$rev
+  [[ -d $app_dir ]] && return 0
+  local tmp
+  tmp=$(mktemp -d)
+  if curl -fsSL --retry 3 "https://github.com/sl33pii/$repo/archive/$rev.tar.gz" |
+    tar -xz -C "$tmp"; then
+    mv "$tmp/$repo-$rev" "$app_dir"
+    rm -rf "$tmp"
   else
-    warn "cargo not found, skipping accent-hold (hold a letter for ñ, á, ¿ …)."
+    rm -rf "$tmp"
+    warn "could not download $repo from GitHub"
+    return 1
+  fi
+}
+
+if ((apps)); then
+  mkdir -p "$BUILD_CACHE"
+
+  # screenshot + screenshot-popup: screenshot keys and a draggable thumbnail.
+  if fetch_app screenshot-popup "$SCREENSHOT_POPUP_REV"; then
+    say "Installing screenshot and screenshot-popup"
+    for f in screenshot screenshot-popup; do
+      copy "$app_dir/$f" "$BIN/$f"
+      chmod 755 "$BIN/$f"
+    done
+  fi
+
+  # no-tengo-enie: hold a letter for ñ, á, ¿ … (used to be called accent-hold).
+  if ((!build)); then
+    :
+  elif ! command -v cargo >/dev/null; then
+    warn "cargo not found, skipping no-tengo-enie (hold a letter for ñ, á, ¿ …)."
+  elif fetch_app no-tengo-enie "$NO_TENGO_ENIE_REV"; then
+    say "Building no-tengo-enie (takes a minute the first time)"
+    if cargo build --release --locked --manifest-path "$app_dir/Cargo.toml"; then
+      copy "$app_dir/target/release/no-tengo-enie" "$BIN/no-tengo-enie"
+      rm -f "$BIN/accent-hold"
+    else
+      warn "no-tengo-enie failed to build; everything else still works."
+    fi
+  fi
+
+  # bonk-ranger and claude-mode are extensions for the Lem editor, so they are
+  # only installed where Lem is. A file that is already there is kept as it is.
+  if command -v lem >/dev/null || [[ -d $CONFIG/lem ]]; then
+    lem_loads=()
+    if fetch_app bonk-ranger "$BONK_RANGER_REV"; then
+      if [[ -e $CONFIG/lem/bonk-preview.lisp ]]; then
+        cmp -s "$app_dir/bonk-preview.lisp" "$CONFIG/lem/bonk-preview.lisp" ||
+          say "Lem: keeping your existing bonk-preview.lisp (it differs from the pinned bonk-ranger)"
+      else
+        say "Installing bonk-ranger for Lem"
+        install -Dm644 "$app_dir/bonk-preview.lisp" "$CONFIG/lem/bonk-preview.lisp"
+      fi
+      lem_loads+=("bonk-preview.lisp:C-c r:bonk-ranger")
+    fi
+    if fetch_app claude-mode "$CLAUDE_MODE_REV"; then
+      if [[ -e $CONFIG/lem/bonk-claude.lisp ]]; then
+        cmp -s "$app_dir/bonk-claude.lisp" "$CONFIG/lem/bonk-claude.lisp" ||
+          say "Lem: keeping your existing bonk-claude.lisp (it differs from the pinned claude-mode)"
+      else
+        say "Installing claude-mode for Lem"
+        install -Dm644 "$app_dir/bonk-claude.lisp" "$CONFIG/lem/bonk-claude.lisp"
+      fi
+      lem_loads+=("bonk-claude.lisp:C-c a:bonk-claude")
+    fi
+    # Load them from init.lisp unless it already mentions the file.
+    init=$CONFIG/lem/init.lisp
+    for entry in "${lem_loads[@]}"; do
+      IFS=: read -r file key command <<<"$entry"
+      grep -qF "$file" "$init" 2>/dev/null && continue
+      [[ -s $init ]] || printf '(in-package :lem-user)\n' >>"$init"
+      printf '\n;; Added by the dotfiles installer.\n(load (merge-pathnames "%s" (lem-home)))\n(define-key *global-keymap* "%s" (quote %s))\n' \
+        "$file" "$key" "$command" >>"$init"
+      say "Lem: added $file to init.lisp ($key runs $command)"
+    done
+  else
+    say "Lem is not installed: skipping bonk-ranger and claude-mode"
   fi
 fi
 

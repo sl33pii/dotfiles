@@ -16,9 +16,9 @@ run bar-watchdog bar-watchdog   # restarts waybar if it hangs on monitor hotplug
 run dunst       dunst
 run playerctld  playerctld daemon
 run foot        foot --server
-run accent-hold accent-hold   # hold a letter → ñ, á, ¿ … (built from accent-hold/)
+run no-tengo-enie no-tengo-enie   # hold a letter → ñ, á, ¿ … (github.com/sl33pii/no-tengo-enie)
 run wl-paste    wl-paste --watch cliphist store
-run screenshot-popu screenshot-popup
+run screenshot-popu screenshot-popup   # github.com/sl33pii/screenshot-popup
 run swayidle    swayidle -w \
                   timeout 300 '$HOME/.local/bin/lock-unless-home' \
                   timeout 1800 'niri msg action power-off-monitors' \
