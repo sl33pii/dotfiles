@@ -21,7 +21,8 @@ session stays installed and untouched, so you can always switch back.
 
 The installer:
 
-- installs the packages with `pacman` (asks for your sudo password),
+- updates the system and installs the packages with `pacman -Syu` (asks for your sudo
+  password),
 - copies the configs to `~/.config`, the helper scripts to `~/.local/bin`, the Mulish
   font to `~/.local/share/fonts/rice` and the wallpapers to `~/Pictures/Wallpapers`,
 - builds `accent-hold` with cargo,

@@ -63,7 +63,10 @@ install_arch() {
     # Don't fight an existing rustup install.
     command -v cargo >/dev/null || required+=(rust)
   fi
-  sudo pacman -S --needed --noconfirm "${required[@]}"
+  # Full upgrade first (-Syu): installing new packages onto an out-of-date
+  # system is a partial upgrade, which Arch doesn't support and which fails
+  # with errors like "libssl.so.3 exists in filesystem (owned by openssl)".
+  sudo pacman -Syu --needed --noconfirm "${required[@]}"
   local pkg
   for pkg in "${ARCH_OPTIONAL[@]}"; do
     sudo pacman -S --needed --noconfirm "$pkg" || warn "optional package $pkg not installed"
