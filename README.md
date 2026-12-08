@@ -14,7 +14,7 @@ My Linux desktop: [niri](https://github.com/YaLTeR/niri) with a gruvbox theme.
 | Lock screen | [swaylock](https://github.com/swaywm/swaylock) + swayidle |
 | Wallpaper | swaybg |
 | Fonts | JetBrainsMono Nerd Font, Mulish |
-| Colors | gruvbox dark |
+| Colors | gruvbox dark, or [taken from the wallpaper](#wallpaper-colours) |
 
 ## Installation
 
@@ -38,7 +38,7 @@ config, and anything you change in `~/.config` shows up in `git status`.
 |---|---|
 | `--copy` | Copy the files instead of symlinking (the clone can then be deleted). |
 | `--no-packages` | Don't touch the package manager. |
-| `--no-build` | Don't build `no-tengo-enie`. |
+| `--no-build` | Don't build `no-tengo-enie` and `tinge`. |
 | `--no-apps` | Don't fetch anything from my other repos. |
 | `--no-gsettings` | Don't switch GTK apps to dark mode. |
 
@@ -73,6 +73,7 @@ fonts, Papirus icons, python + PyGObject + GTK 4.
 Optional: pavucontrol, nm-connection-editor, htop, tesseract (English data).
 
 To build `no-tengo-enie`: cargo (Rust 1.85+), pkgconf, wayland, libxkbcommon, cairo, pango.
+`tinge` only needs cargo.
 
 </details>
 
@@ -80,7 +81,7 @@ To build `no-tengo-enie`: cargo (Rust 1.85+), pkgconf, wayland, libxkbcommon, ca
 
 | In this repo | Goes to |
 |---|---|
-| `config/niri`, `waybar`, `dunst`, `foot`, `rofi`, `swaylock` | `~/.config/` |
+| `config/niri`, `waybar`, `dunst`, `foot`, `rofi`, `swaylock`, `tinge` | `~/.config/` |
 | `config/fontconfig/fonts.conf` | `~/.config/fontconfig/conf.d/50-dotfiles.conf` |
 | `bin/` | `~/.local/bin/` |
 | `share/rofi/themes/` | `~/.local/share/rofi/themes/` |
@@ -95,6 +96,7 @@ touches again. They are not in the repo:
 | `~/.config/niri/src/outputs.kdl` | Monitors and scaling (`niri msg outputs` lists them). |
 | `~/.config/niri/src/local.kdl` | Any other niri override, such as a keyboard layout. Loaded last. |
 | `~/.config/waybar/local.jsonc` | The CPU temperature sensor. |
+| `tinge.kdl`, `tinge.ini`, `tinge.css`, `tinge.rasi` | [Wallpaper colours](#wallpaper-colours) for niri, foot, waybar and rofi. |
 | `~/.config/lock-unless-home/trusted` | Wi-Fi networks where the idle timer should not lock (optional). |
 
 ## Keybindings
@@ -140,6 +142,7 @@ are near the bottom of `install.sh`) and installs it; nothing is copied into thi
 | App | | Installed as |
 |---|---|---|
 | [no-tengo-enie](https://github.com/sl33pii/no-tengo-enie) | Hold a letter to pick an accented one: `n` → `ñ`, `a` → `á`, `?` → `¿`. | Built with cargo, `~/.local/bin/no-tengo-enie` |
+| [tinge](https://github.com/sl33pii/tinge) | Recolours the desktop from a wallpaper. See [Wallpaper colours](#wallpaper-colours). | Built with cargo, `~/.local/bin/tinge` |
 | [screenshot-popup](https://github.com/sl33pii/screenshot-popup) | Screenshot and OCR keys, plus a thumbnail of each new screenshot that you can drag into another app. | `~/.local/bin/screenshot`, `~/.local/bin/screenshot-popup` |
 | [bonk-ranger](https://github.com/sl33pii/bonk-ranger) | File preview columns for the [Lem](https://github.com/lem-project/lem) editor's directory buffer. | `~/.config/lem/bonk-preview.lisp` |
 | [claude-mode](https://github.com/sl33pii/claude-mode) | A panel in Lem listing Claude Code sessions. | `~/.config/lem/bonk-claude.lisp` |
@@ -147,6 +150,26 @@ are near the bottom of `install.sh`) and installs it; nothing is copied into thi
 The two Lem extensions are only installed where Lem already is (the installer does not
 build Lem). They are loaded from `~/.config/lem/init.lisp`; a file that is already there
 is left alone.
+
+## Wallpaper colours
+
+The desktop starts out gruvbox. To set a wallpaper and take the colours from it:
+
+```sh
+tinge preview ~/Pictures/some-wallpaper.jpg   # look at the scheme first
+tinge apply ~/Pictures/some-wallpaper.jpg     # wallpaper, bar, terminal, launcher, borders
+```
+
+[tinge](https://github.com/sl33pii/tinge) writes one small file per application
+(`tinge.css`, `tinge.ini`, …) that is loaded after the gruvbox defaults, so the files in
+this repo are never changed. The wallpaper is remembered and shown again at login. New
+terminals pick the colours up; ones that are already open keep theirs.
+
+What it colours and how is in `~/.config/tinge/`: `config.toml` lists the files, and
+`templates/` holds one template per application. Add `--mode light` for a light scheme.
+
+To go back to gruvbox, delete the `tinge.*` files and `~/.config/dunst/dunstrc.d/50-tinge.conf`,
+run `./install.sh --no-packages --no-apps` to put the empty ones back, and log in again.
 
 ## Uninstall
 

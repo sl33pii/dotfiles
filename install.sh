@@ -5,7 +5,7 @@
 #   ./install.sh                install packages, link configs, install my apps
 #   ./install.sh --copy         copy the files instead of symlinking them
 #   ./install.sh --no-packages  skip the package manager (any distro; see README)
-#   ./install.sh --no-build     skip building no-tengo-enie (hold-a-key accents)
+#   ./install.sh --no-build     skip building no-tengo-enie and tinge (see README)
 #   ./install.sh --no-apps      skip everything fetched from my other repos
 #   ./install.sh --no-gsettings don't switch GTK apps to dark / set the cursor
 #
@@ -307,6 +307,10 @@ for d in waybar dunst foot rofi swaylock; do
     put "$f" "$CONFIG/$d/$(basename "$f")"
   done
 done
+put "$REPO/config/tinge/config.toml" "$CONFIG/tinge/config.toml"
+for f in "$REPO"/config/tinge/templates/*; do
+  put "$f" "$CONFIG/tinge/templates/$(basename "$f")"
+done
 # As a conf.d snippet so an existing fonts.conf is left alone.
 put "$REPO/config/fontconfig/fonts.conf" "$CONFIG/fontconfig/conf.d/50-dotfiles.conf"
 # Name used before the repo was renamed; two copies would be harmless but untidy.
@@ -388,6 +392,20 @@ EOF
   fi
 fi
 
+# Wallpaper colours: `tinge apply <image>` writes these files, and the configs
+# load them after the gruvbox defaults. They have to exist even before tinge is
+# ever run, so each starts out holding just a comment.
+tinge_stub() { # tinge_stub <file> <comment>
+  [[ -e $1 ]] && return 0
+  mkdir -p "$(dirname "$1")"
+  printf '%s\n' "$2" >"$1"
+}
+tinge_note='Written by `tinge apply <image>` (not tracked). Empty: gruvbox colours.'
+tinge_stub "$CONFIG/niri/src/tinge.kdl" "// $tinge_note"
+tinge_stub "$CONFIG/foot/tinge.ini" "# $tinge_note"
+tinge_stub "$CONFIG/waybar/tinge.css" "/* $tinge_note */"
+tinge_stub "$CONFIG/rofi/tinge.rasi" "/* $tinge_note */"
+
 # CPU temperature module for waybar. The sensor path differs per machine
 # (AMD: k10temp/zenpower, Intel: coretemp); the stable device path is used
 # because hwmonN numbers change between boots.
@@ -432,6 +450,13 @@ if command -v foot >/dev/null && ! foot --check-config >/dev/null 2>&1; then
     fi
   done
   sed -i 's/^\[colors-dark\]$/[colors]/' "$CONFIG/foot/colors.ini"
+  # tinge writes the same section, so its template gets the old name too.
+  tinge_foot=$CONFIG/tinge/templates/foot.ini
+  if [[ -L $tinge_foot ]]; then
+    rm "$tinge_foot"
+    cp "$REPO/config/tinge/templates/foot.ini" "$tinge_foot"
+  fi
+  sed -i 's/^\[colors-dark\]$/[colors]/' "$tinge_foot"
   for _ in 1 2 3 4 5 6 7 8; do
     foot_err=$(foot --check-config 2>&1) && break
     # " err: config.c:1486: /path/colors.ini:25: [colors].alpha-mode: …"
@@ -461,6 +486,7 @@ NO_TENGO_ENIE_REV=7a91d932d2ee6ff43161ecc9944dd3a44336a65c
 SCREENSHOT_POPUP_REV=cb3f3b9f8e5610d237ceb10f4d8e337d5e1b1bd3
 BONK_RANGER_REV=40aedd24b2c4bd25b11d01345394c8bacf7231ae
 CLAUDE_MODE_REV=8189cc70d5b909a5cce7c32a0cda09450d791ace
+TINGE_REV=d0d7762802cc857dde0fa6ab3c7f27176e690059
 
 # fetch_app <repo> <commit>: download and unpack one commit (reused on
 # re-runs); sets $app_dir. Returns non-zero if the download fails.
@@ -497,7 +523,7 @@ if ((apps)); then
   if ((!build)); then
     :
   elif ! command -v cargo >/dev/null; then
-    warn "cargo not found, skipping no-tengo-enie (hold a letter for ñ, á, ¿ …)."
+    warn "cargo not found, skipping no-tengo-enie (hold a letter for ñ, á, ¿ …) and tinge."
   elif fetch_app no-tengo-enie "$NO_TENGO_ENIE_REV"; then
     say "Building no-tengo-enie (takes a minute the first time)"
     if cargo build --release --locked --manifest-path "$app_dir/Cargo.toml"; then
@@ -505,6 +531,16 @@ if ((apps)); then
       rm -f "$BIN/accent-hold"
     else
       warn "no-tengo-enie failed to build; everything else still works."
+    fi
+  fi
+
+  # tinge: recolour the desktop from a wallpaper (`tinge apply <image>`).
+  if ((build)) && command -v cargo >/dev/null && fetch_app tinge "$TINGE_REV"; then
+    say "Building tinge (takes a minute the first time)"
+    if cargo build --release --locked --manifest-path "$app_dir/Cargo.toml"; then
+      copy "$app_dir/target/release/tinge" "$BIN/tinge"
+    else
+      warn "tinge failed to build; the gruvbox colours still work."
     fi
   fi
 

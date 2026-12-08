@@ -1,4 +1,6 @@
 @import "colors.css";
+/* Wallpaper colours written by tinge (empty until you run `tinge apply`). */
+@import "tinge.css";
 
 * {
   border: none;
