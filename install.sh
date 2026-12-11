@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs these dotfiles (niri, waybar, dunst, foot, rofi, swaylock) for the
+# Installs these dotfiles (niri, waybar, dunst, foot, rofi, swaylock, lem) for the
 # current user. Supports Arch, Fedora, Debian 13+, Ubuntu 26.04+, Linux Mint 27+.
 #
 #   ./install.sh                install packages, link configs, install my apps
@@ -307,6 +307,13 @@ for d in waybar dunst foot rofi swaylock; do
     put "$f" "$CONFIG/$d/$(basename "$f")"
   done
 done
+# Lem: init.lisp and the files it loads from next to itself. Lem's own state
+# (settings.sexp, history, logs) stays untracked. My Lem extensions are not
+# installed here: init.lisp clones them into ~/.local/share/lem/extensions/
+# the first time Lem starts.
+for f in "$REPO"/config/lem/*; do
+  put "$f" "$CONFIG/lem/$(basename "$f")"
+done
 put "$REPO/config/tinge/config.toml" "$CONFIG/tinge/config.toml"
 for f in "$REPO"/config/tinge/templates/*; do
   put "$f" "$CONFIG/tinge/templates/$(basename "$f")"
@@ -484,8 +491,6 @@ fi
 
 NO_TENGO_ENIE_REV=7a91d932d2ee6ff43161ecc9944dd3a44336a65c
 SCREENSHOT_POPUP_REV=cb3f3b9f8e5610d237ceb10f4d8e337d5e1b1bd3
-BONK_RANGER_REV=40aedd24b2c4bd25b11d01345394c8bacf7231ae
-AI_MODE_REV=57cd98847ea2ec5cacfe940401f6ae034e5b54d1
 TINGE_REV=d0d7762802cc857dde0fa6ab3c7f27176e690059
 
 # fetch_app <repo> <commit>: download and unpack one commit (reused on
@@ -542,55 +547,6 @@ if ((apps)); then
     else
       warn "tinge failed to build; the gruvbox colours still work."
     fi
-  fi
-
-  # bonk-ranger and ai-mode are extensions for the Lem editor, so they are
-  # only installed where Lem is. Files that are already there are kept as they are.
-  if command -v lem >/dev/null || [[ -d $CONFIG/lem ]]; then
-    lem_loads=()
-    if fetch_app bonk-ranger "$BONK_RANGER_REV"; then
-      if [[ -e $CONFIG/lem/bonk-preview.lisp ]]; then
-        cmp -s "$app_dir/bonk-preview.lisp" "$CONFIG/lem/bonk-preview.lisp" ||
-          say "Lem: keeping your existing bonk-preview.lisp (it differs from the pinned bonk-ranger)"
-      else
-        say "Installing bonk-ranger for Lem"
-        install -Dm644 "$app_dir/bonk-preview.lisp" "$CONFIG/lem/bonk-preview.lisp"
-      fi
-      lem_loads+=("bonk-preview.lisp:C-c r:bonk-ranger")
-    fi
-    # ai-mode (formerly claude-mode) is bonk-ai.lisp plus ai-mode.asd and src/,
-    # so it gets a folder of its own.
-    if fetch_app ai-mode "$AI_MODE_REV"; then
-      ai_files=(bonk-ai.lisp ai-mode.asd src README.md LICENSE)
-      if [[ -e $CONFIG/lem/ai-mode ]]; then
-        for f in "${ai_files[@]}"; do
-          if ! diff -rq "$app_dir/$f" "$CONFIG/lem/ai-mode/$f" >/dev/null 2>&1; then
-            say "Lem: keeping your existing ai-mode folder (it differs from the pinned ai-mode)"
-            break
-          fi
-        done
-      else
-        say "Installing ai-mode for Lem"
-        mkdir -p "$CONFIG/lem/ai-mode"
-        cp -R "${ai_files[@]/#/$app_dir/}" "$CONFIG/lem/ai-mode/"
-      fi
-      lem_loads+=("ai-mode/bonk-ai.lisp:C-c a:bonk-ai")
-      grep -qF "bonk-claude.lisp" "$CONFIG/lem/init.lisp" 2>/dev/null &&
-        say "Lem: claude-mode is now ai-mode; the bonk-claude.lisp lines in init.lisp can go"
-    fi
-    # Load them from init.lisp unless it already mentions the file (by name, so
-    # one loaded from somewhere else counts).
-    init=$CONFIG/lem/init.lisp
-    for entry in "${lem_loads[@]}"; do
-      IFS=: read -r file key command <<<"$entry"
-      grep -qF "${file##*/}" "$init" 2>/dev/null && continue
-      [[ -s $init ]] || printf '(in-package :lem-user)\n' >>"$init"
-      printf '\n;; Added by the dotfiles installer.\n(load (merge-pathnames "%s" (lem-home)))\n(define-key *global-keymap* "%s" (quote %s))\n' \
-        "$file" "$key" "$command" >>"$init"
-      say "Lem: added $file to init.lisp ($key runs $command)"
-    done
-  else
-    say "Lem is not installed: skipping bonk-ranger and ai-mode"
   fi
 fi
 

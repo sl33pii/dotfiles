@@ -7,7 +7,7 @@ an installer for Arch, Fedora, Debian 13+, Ubuntu 26.04+ and Mint 27+.
 
 | in the repo | installed to |
 |---|---|
-| `config/niri`, `waybar`, `dunst`, `foot`, `rofi`, `swaylock`, `tinge` | `~/.config/` (symlinked) |
+| `config/niri`, `waybar`, `dunst`, `foot`, `rofi`, `swaylock`, `tinge`, `lem` | `~/.config/` (symlinked) |
 | `config/fontconfig/fonts.conf` | `~/.config/fontconfig/conf.d/50-dotfiles.conf` |
 | `bin/` | `~/.local/bin/` |
 | `share/rofi/themes/` | `~/.local/share/rofi/themes/` |
@@ -42,10 +42,13 @@ so always pass `--no-packages` there.
   go there, not in tracked files.
 - Wallpaper colours: tinge writes `tinge.kdl`/`.ini`/`.css`/`.rasi` loaded
   after the Gruvbox defaults, so tracked files are never rewritten by it.
-- The author's apps (no-tengo-enie, tinge, screenshot-popup, bonk-ranger,
-  ai-mode, formerly claude-mode) live in their own repos and are fetched at commits pinned near
-  the bottom of `install.sh` (`*_REV`). Bump the pin to pick up a change; never
-  copy their code in here.
+- The author's apps (no-tengo-enie, tinge, screenshot-popup) live in their own
+  repos and are fetched at commits pinned near the bottom of `install.sh`
+  (`*_REV`). Bump the pin to pick up a change; never copy their code in here.
+- The Lem extensions (bonk-ranger, ai-mode, lem-attach) also live in their own
+  repos, but the installer does not fetch them: `config/lem/init.lisp` clones
+  them into `~/.local/share/lem/extensions/` on first start
+  (`*bonk-github-extensions*`). To add or rename one, change that list.
 - Supporting a new distro means an `install_<distro>` function and a row in
   the README table, tested at least in a container.
 - `bin/bar-watchdog` restarts waybar when it hangs after a monitor hotplug.
