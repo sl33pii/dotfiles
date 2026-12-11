@@ -78,15 +78,28 @@
 ;; para la ventana SDL2.  El tamaño no se toca: C-+ y C-- lo cambian y Lem lo
 ;; recuerda.  Se guarda en los ajustes de Lem para que el siguiente arranque
 ;; ya abra con ella.
+;; El archivo se le pregunta a fontconfig (fc-match), que sabe dónde la instaló
+;; cada máquina: el paquete de la distro, ~/.local/share/fonts, etc.
 #+lem-sdl2
-(let* ((directory (merge-pathnames ".local/share/fonts/riced/jbm-nerd/"
-                                   (user-homedir-pathname)))
-       (regular (probe-file (merge-pathnames "JetBrainsMonoNerdFontMono-Regular.ttf"
-                                             directory)))
-       (bold (probe-file (merge-pathnames "JetBrainsMonoNerdFontMono-Bold.ttf"
-                                          directory))))
+(defun bonk/nerd-font-file (style)
+  "El archivo de JetBrainsMono Nerd Font Mono en STYLE (\"Regular\", \"Bold\")
+según fontconfig, o NIL si no está instalada."
+  (let* ((line (ignore-errors
+                (uiop:run-program
+                 (list "fc-match" "-f" "%{family}|%{file}"
+                       (format nil "JetBrainsMono Nerd Font Mono:style=~A" style))
+                 :output '(:string :stripped t))))
+         (bar (and line (position #\| line))))
+    ;; fc-match siempre contesta algo: si la fuente falta, da otra familia.
+    (and bar
+         (search "JetBrainsMono" (subseq line 0 bar))
+         (probe-file (subseq line (1+ bar))))))
+
+#+lem-sdl2
+(let* ((regular (bonk/nerd-font-file "Regular"))
+       (bold (bonk/nerd-font-file "Bold")))
   (cond ((not (and regular bold))
-         (bonk/init-warning "no encuentro JetBrainsMono Nerd Font Mono en ~A" directory))
+         (bonk/init-warning "fontconfig no encuentra JetBrainsMono Nerd Font Mono (fc-match)"))
         (t
          (let ((regular (namestring regular))
                (bold (namestring bold)))
@@ -575,6 +588,76 @@ GROUP es la columna del popup donde sale, con su DESCRIPTION."
 ;; SPC t t elige el tema de color (choose-new-theme / counsel-load-theme).
 ;; Tab enseña la lista; Lem recuerda el elegido para el siguiente arranque.
 (bonk/leader "aspecto" "t t" 'load-theme "elegir tema")
+
+;; El tema "tinge": los colores del fondo de pantalla.  `tinge apply <imagen>`
+;; escribe una paleta base16 en ~/.config/lem/tinge.sexp (plantilla lem.sexp de
+;; tinge) y aquí se convierte en un tema más de la lista.  Es el tema por
+;; defecto: se usa mientras no se elija otro a mano con SPC t t (Lem recuerda
+;; el elegido), y se vuelve a él eligiendo "tinge" ahí mismo.  Con el tema
+;; puesto, un `tinge apply` nuevo recolorea este Lem solo: un temporizador
+;; mira la fecha del archivo cada dos segundos.  Sin paleta (tinge no se ha
+;; usado en esta máquina), "tinge" es igual que el tema por defecto de Lem.
+(defvar *bonk-tinge-palette-file* (merge-pathnames "tinge.sexp" (lem-home))
+  "La paleta base16 que escribe tinge.")
+
+(defvar *bonk-tinge-palette-date* nil
+  "Fecha de `*bonk-tinge-palette-file*' cuando se leyó por última vez.")
+
+(defun bonk/tinge-palette ()
+  "La paleta de `*bonk-tinge-palette-file*' como plist (:base00 \"#rrggbb\" ...),
+o NIL si el archivo no está o no tiene los dieciséis colores."
+  (let ((palette (ignore-errors
+                  (let ((*read-eval* nil))
+                    (uiop:read-file-form *bonk-tinge-palette-file*)))))
+    (flet ((color-p (key)
+             (let ((color (ignore-errors (getf palette key))))
+               (and (stringp color)
+                    (= (length color) 7)
+                    (char= (char color 0) #\#)
+                    (every (lambda (c) (digit-char-p c 16)) (subseq color 1))))))
+      (and (consp palette)
+           (every #'color-p '(:base00 :base01 :base02 :base03 :base04 :base05
+                              :base06 :base07 :base08 :base09 :base0a :base0b
+                              :base0c :base0d :base0e :base0f))
+           palette))))
+
+(defun bonk/define-tinge-theme ()
+  "Define el tema \"tinge\" con la paleta de tinge.  Devuelve T si la había."
+  (let ((palette (bonk/tinge-palette))
+        (macro (and (find-package :lem-base16-themes)
+                    (find-symbol "DEFINE-BASE16-COLOR-THEME" :lem-base16-themes))))
+    (when (and palette macro)
+      (eval `(,macro "tinge" ,@palette))
+      (setf *bonk-tinge-palette-date*
+            (file-write-date *bonk-tinge-palette-file*))
+      t)))
+
+(unless (bonk/define-tinge-theme)
+  ;; Que el tema exista siempre: si quedó elegido y falta la paleta, Lem no
+  ;; debe fallar al arrancar.
+  (define-color-theme "tinge" ("lem-default")))
+
+(unless (lem:config :color-theme)
+  (setf (lem:config :color-theme) "tinge"))
+
+(defun bonk/tinge-refresh ()
+  "Si tinge ha escrito una paleta nueva, redefine el tema y, si es el que está
+puesto, lo vuelve a aplicar."
+  (let ((date (and (probe-file *bonk-tinge-palette-file*)
+                   (file-write-date *bonk-tinge-palette-file*))))
+    (when (and date
+               (not (eql date *bonk-tinge-palette-date*))
+               (bonk/define-tinge-theme)
+               (equal (current-theme) "tinge"))
+      (load-theme "tinge" nil))))
+
+(defvar *bonk-tinge-timer* nil)
+(add-hook *after-init-hook*
+          (lambda ()
+            (unless *bonk-tinge-timer*
+              (setf *bonk-tinge-timer*
+                    (start-timer (make-timer 'bonk/tinge-refresh :name "bonk-tinge")
+                                 2000 :repeat t)))))
 
 ;; --- Teclas de evil que Lem no trae igual -----------------------------------
 ;; C-g en insert vuelve a normal (define-key evil-insert-state-map "C-g").
