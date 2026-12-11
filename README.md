@@ -81,7 +81,7 @@ To build `no-tengo-enie`: cargo (Rust 1.85+), pkgconf, wayland, libxkbcommon, ca
 
 | In this repo | Goes to |
 |---|---|
-| `config/niri`, `waybar`, `dunst`, `foot`, `rofi`, `swaylock`, `tinge` | `~/.config/` |
+| `config/niri`, `waybar`, `dunst`, `foot`, `rofi`, `swaylock`, `tinge`, `lem` | `~/.config/` |
 | `config/fontconfig/fonts.conf` | `~/.config/fontconfig/conf.d/50-dotfiles.conf` |
 | `bin/` | `~/.local/bin/` |
 | `share/rofi/themes/` | `~/.local/share/rofi/themes/` |
@@ -144,12 +144,27 @@ are near the bottom of `install.sh`) and installs it; nothing is copied into thi
 | [no-tengo-enie](https://github.com/sl33pii/no-tengo-enie) | Hold a letter to pick an accented one: `n` → `ñ`, `a` → `á`, `?` → `¿`. | Built with cargo, `~/.local/bin/no-tengo-enie` |
 | [tinge](https://github.com/sl33pii/tinge) | Recolours the desktop from a wallpaper. See [Wallpaper colours](#wallpaper-colours). | Built with cargo, `~/.local/bin/tinge` |
 | [screenshot-popup](https://github.com/sl33pii/screenshot-popup) | Screenshot and OCR keys, plus a thumbnail of each new screenshot that you can drag into another app. | `~/.local/bin/screenshot`, `~/.local/bin/screenshot-popup` |
-| [bonk-ranger](https://github.com/sl33pii/bonk-ranger) | File preview columns for the [Lem](https://github.com/lem-project/lem) editor's directory buffer. | `~/.config/lem/bonk-preview.lisp` |
-| [claude-mode](https://github.com/sl33pii/claude-mode) | A panel in Lem listing Claude Code sessions. | `~/.config/lem/bonk-claude.lisp` |
 
-The two Lem extensions are only installed where Lem already is (the installer does not
-build Lem). They are loaded from `~/.config/lem/init.lisp`; a file that is already there
-is left alone.
+## Lem
+
+`config/lem/` is my [Lem](https://github.com/lem-project/lem) config: `init.lisp` and the
+files it loads from next to itself (`bonk-markdown.lisp`, `bonk-md-render.py`,
+`bonk-file-icons.sexp`). It is linked into `~/.config/lem/` like the rest; the installer
+does not build Lem. The comments are in Spanish.
+
+`init.lisp` loads three extensions that live in their own repos. They are not fetched by
+the installer: the first time Lem starts, `init.lisp` clones each one into
+`~/.local/share/lem/extensions/` and loads it from there. `M-x bonk-update-extensions`
+runs `git pull` in each.
+
+| Extension | | Key |
+|---|---|---|
+| [bonk-ranger](https://github.com/sl33pii/bonk-ranger) | File preview columns for the directory buffer. | `SPC r` |
+| [ai-mode](https://github.com/sl33pii/ai-mode) | A panel listing Claude Code sessions and chats with local models (formerly claude-mode). | `SPC a`, `SPC m`, `SPC M` |
+| [lem-attach](https://github.com/sl33pii/lem-attach) | Paste and drop images into Lem's terminal. | |
+
+The local models registered for ai-mode in `init.lisp` are the ones on my machine; change
+`*bonk-ai-local-models*` there for yours.
 
 ## Wallpaper colours
 
