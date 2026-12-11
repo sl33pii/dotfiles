@@ -40,7 +40,8 @@ so always pass `--no-packages` there.
   `niri/src/local.kdl` (loaded last), `waybar/local.jsonc`, the `tinge.*`
   colour files, `~/.config/lock-unless-home/trusted`. Machine-specific values
   go there, not in tracked files.
-- Wallpaper colours: tinge writes `tinge.kdl`/`.ini`/`.css`/`.rasi` loaded
+- Wallpaper colours: tinge writes `tinge.kdl`/`.ini`/`.css`/`.rasi` (and
+  `lem/tinge.sexp`, read by `config/lem/init.lisp`) loaded
   after the Gruvbox defaults, so tracked files are never rewritten by it.
 - The author's apps (no-tengo-enie, tinge, screenshot-popup) live in their own
   repos and are fetched at commits pinned near the bottom of `install.sh`

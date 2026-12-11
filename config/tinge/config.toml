@@ -61,3 +61,9 @@ target = "~/.config/rofi/tinge.rasi"
 [[template]]
 source = "niri.kdl"
 target = "~/.config/niri/src/tinge.kdl"
+
+# Lem: init.lisp reads this palette and makes the "tinge" theme from it. A
+# running Lem picks up a new palette within a couple of seconds.
+[[template]]
+source = "lem.sexp"
+target = "~/.config/lem/tinge.sexp"

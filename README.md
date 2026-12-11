@@ -96,7 +96,7 @@ touches again. They are not in the repo:
 | `~/.config/niri/src/outputs.kdl` | Monitors and scaling (`niri msg outputs` lists them). |
 | `~/.config/niri/src/local.kdl` | Any other niri override, such as a keyboard layout. Loaded last. |
 | `~/.config/waybar/local.jsonc` | The CPU temperature sensor. |
-| `tinge.kdl`, `tinge.ini`, `tinge.css`, `tinge.rasi` | [Wallpaper colours](#wallpaper-colours) for niri, foot, waybar and rofi. |
+| `tinge.kdl`, `tinge.ini`, `tinge.css`, `tinge.rasi`, `lem/tinge.sexp` | [Wallpaper colours](#wallpaper-colours) for niri, foot, waybar, rofi and Lem. |
 | `~/.config/lock-unless-home/trusted` | Wi-Fi networks where the idle timer should not lock (optional). |
 
 ## Keybindings
@@ -162,6 +162,14 @@ runs `git pull` in each.
 | [bonk-ranger](https://github.com/sl33pii/bonk-ranger) | File preview columns for the directory buffer. | `SPC r` |
 | [ai-mode](https://github.com/sl33pii/ai-mode) | A panel listing Claude Code sessions and chats with local models (formerly claude-mode). | `SPC a`, `SPC m`, `SPC M` |
 | [lem-attach](https://github.com/sl33pii/lem-attach) | Paste and drop images into Lem's terminal. | |
+
+Lem's colours follow the wallpaper too: `tinge apply` writes a palette to
+`~/.config/lem/tinge.sexp`, and `init.lisp` makes a theme called `tinge` from it. It is the
+default theme and a running Lem recolours itself within a couple of seconds. Picking another
+theme with `SPC t t` sticks; pick `tinge` there to go back.
+
+The font is JetBrainsMono Nerd Font Mono, found through fontconfig (`fc-match`), so it works
+wherever the font is installed.
 
 The local models registered for ai-mode in `init.lisp` are the ones on my machine; change
 `*bonk-ai-local-models*` there for yours.
