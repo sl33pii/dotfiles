@@ -485,7 +485,7 @@ fi
 NO_TENGO_ENIE_REV=7a91d932d2ee6ff43161ecc9944dd3a44336a65c
 SCREENSHOT_POPUP_REV=cb3f3b9f8e5610d237ceb10f4d8e337d5e1b1bd3
 BONK_RANGER_REV=40aedd24b2c4bd25b11d01345394c8bacf7231ae
-CLAUDE_MODE_REV=8189cc70d5b909a5cce7c32a0cda09450d791ace
+AI_MODE_REV=57cd98847ea2ec5cacfe940401f6ae034e5b54d1
 TINGE_REV=d0d7762802cc857dde0fa6ab3c7f27176e690059
 
 # fetch_app <repo> <commit>: download and unpack one commit (reused on
@@ -544,8 +544,8 @@ if ((apps)); then
     fi
   fi
 
-  # bonk-ranger and claude-mode are extensions for the Lem editor, so they are
-  # only installed where Lem is. A file that is already there is kept as it is.
+  # bonk-ranger and ai-mode are extensions for the Lem editor, so they are
+  # only installed where Lem is. Files that are already there are kept as they are.
   if command -v lem >/dev/null || [[ -d $CONFIG/lem ]]; then
     lem_loads=()
     if fetch_app bonk-ranger "$BONK_RANGER_REV"; then
@@ -558,28 +558,39 @@ if ((apps)); then
       fi
       lem_loads+=("bonk-preview.lisp:C-c r:bonk-ranger")
     fi
-    if fetch_app claude-mode "$CLAUDE_MODE_REV"; then
-      if [[ -e $CONFIG/lem/bonk-claude.lisp ]]; then
-        cmp -s "$app_dir/bonk-claude.lisp" "$CONFIG/lem/bonk-claude.lisp" ||
-          say "Lem: keeping your existing bonk-claude.lisp (it differs from the pinned claude-mode)"
+    # ai-mode (formerly claude-mode) is bonk-ai.lisp plus ai-mode.asd and src/,
+    # so it gets a folder of its own.
+    if fetch_app ai-mode "$AI_MODE_REV"; then
+      ai_files=(bonk-ai.lisp ai-mode.asd src README.md LICENSE)
+      if [[ -e $CONFIG/lem/ai-mode ]]; then
+        for f in "${ai_files[@]}"; do
+          if ! diff -rq "$app_dir/$f" "$CONFIG/lem/ai-mode/$f" >/dev/null 2>&1; then
+            say "Lem: keeping your existing ai-mode folder (it differs from the pinned ai-mode)"
+            break
+          fi
+        done
       else
-        say "Installing claude-mode for Lem"
-        install -Dm644 "$app_dir/bonk-claude.lisp" "$CONFIG/lem/bonk-claude.lisp"
+        say "Installing ai-mode for Lem"
+        mkdir -p "$CONFIG/lem/ai-mode"
+        cp -R "${ai_files[@]/#/$app_dir/}" "$CONFIG/lem/ai-mode/"
       fi
-      lem_loads+=("bonk-claude.lisp:C-c a:bonk-claude")
+      lem_loads+=("ai-mode/bonk-ai.lisp:C-c a:bonk-ai")
+      grep -qF "bonk-claude.lisp" "$CONFIG/lem/init.lisp" 2>/dev/null &&
+        say "Lem: claude-mode is now ai-mode; the bonk-claude.lisp lines in init.lisp can go"
     fi
-    # Load them from init.lisp unless it already mentions the file.
+    # Load them from init.lisp unless it already mentions the file (by name, so
+    # one loaded from somewhere else counts).
     init=$CONFIG/lem/init.lisp
     for entry in "${lem_loads[@]}"; do
       IFS=: read -r file key command <<<"$entry"
-      grep -qF "$file" "$init" 2>/dev/null && continue
+      grep -qF "${file##*/}" "$init" 2>/dev/null && continue
       [[ -s $init ]] || printf '(in-package :lem-user)\n' >>"$init"
       printf '\n;; Added by the dotfiles installer.\n(load (merge-pathnames "%s" (lem-home)))\n(define-key *global-keymap* "%s" (quote %s))\n' \
         "$file" "$key" "$command" >>"$init"
       say "Lem: added $file to init.lisp ($key runs $command)"
     done
   else
-    say "Lem is not installed: skipping bonk-ranger and claude-mode"
+    say "Lem is not installed: skipping bonk-ranger and ai-mode"
   fi
 fi
 

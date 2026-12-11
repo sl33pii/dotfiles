@@ -43,7 +43,7 @@ so always pass `--no-packages` there.
 - Wallpaper colours: tinge writes `tinge.kdl`/`.ini`/`.css`/`.rasi` loaded
   after the Gruvbox defaults, so tracked files are never rewritten by it.
 - The author's apps (no-tengo-enie, tinge, screenshot-popup, bonk-ranger,
-  claude-mode) live in their own repos and are fetched at commits pinned near
+  ai-mode, formerly claude-mode) live in their own repos and are fetched at commits pinned near
   the bottom of `install.sh` (`*_REV`). Bump the pin to pick up a change; never
   copy their code in here.
 - Supporting a new distro means an `install_<distro>` function and a row in

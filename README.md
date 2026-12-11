@@ -145,7 +145,7 @@ are near the bottom of `install.sh`) and installs it; nothing is copied into thi
 | [tinge](https://github.com/sl33pii/tinge) | Recolours the desktop from a wallpaper. See [Wallpaper colours](#wallpaper-colours). | Built with cargo, `~/.local/bin/tinge` |
 | [screenshot-popup](https://github.com/sl33pii/screenshot-popup) | Screenshot and OCR keys, plus a thumbnail of each new screenshot that you can drag into another app. | `~/.local/bin/screenshot`, `~/.local/bin/screenshot-popup` |
 | [bonk-ranger](https://github.com/sl33pii/bonk-ranger) | File preview columns for the [Lem](https://github.com/lem-project/lem) editor's directory buffer. | `~/.config/lem/bonk-preview.lisp` |
-| [claude-mode](https://github.com/sl33pii/claude-mode) | A panel in Lem listing Claude Code sessions. | `~/.config/lem/bonk-claude.lisp` |
+| [ai-mode](https://github.com/sl33pii/ai-mode) | A panel in Lem listing Claude Code sessions and chats with local models (formerly claude-mode). | `~/.config/lem/ai-mode/` |
 
 The two Lem extensions are only installed where Lem already is (the installer does not
 build Lem). They are loaded from `~/.config/lem/init.lisp`; a file that is already there
