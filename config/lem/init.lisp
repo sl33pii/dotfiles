@@ -1508,7 +1508,11 @@ moverse por la salida, seleccionar (v, V) y copiar (y)."
   (setf *bonk-ai-default-local-model* "Qwen4")
   (bonk/leader "ia" "a" 'bonk-ai "panel de IA (Claude y modelos locales)")
   (bonk/leader "ia" "m" 'bonk-ai-chat "chat con el modelo local")
-  (bonk/leader "ia" "M" 'bonk-ai-ask "preguntar al modelo local"))
+  (bonk/leader "ia" "M" 'bonk-ai-ask "preguntar al modelo local")
+  ;; Odysseus (otra máquina de la red): su dirección se configura una vez con
+  ;; M-x bonk-ai-odysseus-setup, o con LEM_AI_ODYSSEUS_URL.
+  (when (fboundp 'bonk-ai-odysseus-chat)
+    (bonk/leader "ia" "o" 'bonk-ai-odysseus-chat "chat con Odysseus")))
 
 ;; --- Imágenes en la terminal: lem-attach ------------------------------------
 ;; C-v en una terminal pega la imagen del portapapeles (la guarda en

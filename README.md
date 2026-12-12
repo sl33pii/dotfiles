@@ -160,7 +160,7 @@ runs `git pull` in each.
 | Extension | | Key |
 |---|---|---|
 | [bonk-ranger](https://github.com/sl33pii/bonk-ranger) | File preview columns for the directory buffer. | `SPC r` |
-| [ai-mode](https://github.com/sl33pii/ai-mode) | A panel listing Claude Code sessions and chats with local models (formerly claude-mode). | `SPC a`, `SPC m`, `SPC M` |
+| [ai-mode](https://github.com/sl33pii/ai-mode) | A panel listing Claude Code sessions and chats with local models or an Odysseus instance (formerly claude-mode). | `SPC a`, `SPC m`, `SPC M`, `SPC o` |
 | [lem-attach](https://github.com/sl33pii/lem-attach) | Paste and drop images into Lem's terminal. | |
 
 Lem's colours follow the wallpaper too: `tinge apply` writes a palette to
