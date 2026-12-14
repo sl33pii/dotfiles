@@ -149,7 +149,7 @@ are near the bottom of `install.sh`) and installs it; nothing is copied into thi
 
 `config/lem/` is my [Lem](https://github.com/lem-project/lem) config: `init.lisp` and the
 files it loads from next to itself (`bonk-markdown.lisp`, `bonk-md-render.py`,
-`bonk-file-icons.sexp`). It is linked into `~/.config/lem/` like the rest; the installer
+`bonk-latex.lisp`, `bonk-file-icons.sexp`). It is linked into `~/.config/lem/` like the rest; the installer
 does not build Lem. The comments are in Spanish.
 
 `init.lisp` loads three extensions that live in their own repos. They are not fetched by
@@ -170,6 +170,24 @@ theme with `SPC t t` sticks; pick `tinge` there to go back.
 
 The font is JetBrainsMono Nerd Font Mono, found through fontconfig (`fc-match`), so it works
 wherever the font is installed.
+
+Lem has no LaTeX mode, so `bonk-latex.lisp` adds one for `.tex`, `.sty` and `.cls` files
+(and plain highlighting for `.bib`): highlighting, indentation, and
+[texlab](https://github.com/latex-lsp/texlab) as the language server when it is on the `PATH`.
+It builds with `latexmk` and shows the PDF in zathura (okular if zathura has no PDF plugin),
+with SyncTeX both ways: Ctrl+click in zathura jumps back to the line in Lem. A
+`% !TEX root = main.tex` line points a chapter at its main file and `% !TEX program = xelatex`
+picks the engine; otherwise latexmk's own config decides. It looks for TeX Live under
+`~/.local/texlive/<year>/` when Lem is started without it on the `PATH`. It is optional: it
+only loads when LaTeX is installed (`latexmk` on the `PATH` or a TeX Live in
+`~/.local/texlive/`); set `*bonk-latex*` in `init.lisp` to `t` or `nil` to force it either way.
+
+| Key (in a `.tex`) | |
+|---|---|
+| `C-c C-c c` | Build; on errors, a list that jumps to each one |
+| `C-c C-c v` | Show the cursor's line in the PDF (builds first if there is no PDF yet) |
+| `C-c C-c w` | Start or stop `latexmk -pvc`, which rebuilds on every save |
+| `C-c C-c k` | Delete the auxiliary files (`latexmk -c`) |
 
 The local models registered for ai-mode in `init.lisp` are the ones on my machine; change
 `*bonk-ai-local-models*` there for yours.

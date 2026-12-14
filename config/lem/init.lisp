@@ -1765,7 +1765,7 @@ moverse por la salida, seleccionar (v, V) y copiar (y)."
 (define-key lem-c-mode::*c-mode-keymap* "C-c C-r m" 'bonk-make)
 
 ;;; ---------------------------------------------------------------------------
-;;; 7. Otros lenguajes y Markdown
+;;; 7. Otros lenguajes, Markdown y LaTeX
 ;;;    (Python, ensamblador/NASM, Verilog, Ruby, JavaScript/TypeScript, Zig,
 ;;;    Odin; sustituye a las secciones de esos lenguajes en core/bonk-ide.el)
 ;;; ---------------------------------------------------------------------------
@@ -1969,3 +1969,23 @@ cierra una lista de puertos, el cuerpo va un nivel dentro de su `module'."
     'lem-markdown-mode/preview/preview::markdown-preview-external-browser)
   (define-key lem-markdown-mode::*markdown-mode-keymap* "C-c C-c l"
     'lem-markdown-mode/preview/preview::markdown-preview-external-browser))
+
+;; --- LaTeX ---------------------------------------------------------------------
+;; Lem no trae modo de LaTeX: está en bonk-latex.lisp (resaltado, sangría, LSP
+;; con texlab, latexmk y zathura con SyncTeX en los dos sentidos).  En un .tex:
+;; C-c C-c c compila, v enseña el PDF en la línea del cursor, w recompila al
+;; guardar, k borra auxiliares.  Ctrl+clic en zathura vuelve al .tex.
+;; Es opcional: con :auto solo se carga si hay LaTeX (latexmk en el PATH o un
+;; TeX Live en ~/.local/texlive/); T lo carga siempre y NIL nunca.
+(defvar *bonk-latex* :auto
+  "Cargar bonk-latex.lisp: T, NIL o :AUTO (solo si hay LaTeX instalado).")
+
+(defun bonk/latex-installed-p ()
+  (or (exist-program-p "latexmk")
+      (directory (merge-pathnames ".local/texlive/*/bin/*/latexmk"
+                                  (user-homedir-pathname)))))
+
+(when (if (eq *bonk-latex* :auto) (bonk/latex-installed-p) *bonk-latex*)
+  (handler-case (load (merge-pathnames "bonk-latex.lisp" *load-truename*))
+    (error (condition)
+      (bonk/init-warning "bonk-latex.lisp no se pudo cargar: ~A" condition))))
